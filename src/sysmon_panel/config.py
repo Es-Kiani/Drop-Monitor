@@ -36,7 +36,7 @@ class Config:
     edge_margin_px: int = 0
     reveal_duration_s: float = 0.40
     hide_duration_s: float = 0.34
-    hide_grace_s: float = 0.30
+    hide_grace_s: float = 0.80
     reveal_cooldown_s: float = 0.30
     intro_delay_ms: int = 80
     intro_visible_ms: int = 1600

@@ -7,7 +7,9 @@ Visual/behavior defaults are preserved from the validated prototype.
 from __future__ import annotations
 
 import math
+import os
 import time
+from ctypes import CDLL, POINTER, byref, c_char_p, c_int, c_uint, c_ulong, c_void_p
 
 import cairo
 import gi
@@ -23,6 +25,76 @@ from ..theme import BG, BORDER, MUTED
 from .cairo_utils import hex_to_rgba
 from .gauges import CircleGauge, NetGauge
 
+
+class _PointerQuery:
+    """Best-effort global pointer query. X11/XFixes preferred (fresh coords under XWayland)."""
+
+    def __init__(self) -> None:
+        self._x11 = None
+        self._xfixes = None
+        self._dpy = None
+        self._root = None
+
+    def _ensure_x11(self) -> bool:
+        if self._x11 is not None and self._dpy:
+            return True
+        try:
+            x11 = CDLL("libX11.so.6")
+            x11.XOpenDisplay.argtypes = [c_char_p]
+            x11.XOpenDisplay.restype = c_void_p
+            x11.XDefaultRootWindow.argtypes = [c_void_p]
+            x11.XDefaultRootWindow.restype = c_ulong
+            x11.XQueryPointer.argtypes = [
+                c_void_p, c_ulong,
+                POINTER(c_ulong), POINTER(c_ulong),
+                POINTER(c_int), POINTER(c_int),
+                POINTER(c_int), POINTER(c_int),
+                POINTER(c_uint),
+            ]
+            x11.XQueryPointer.restype = c_int
+            dpy = x11.XOpenDisplay(os.environ.get("DISPLAY", ":0").encode())
+            if not dpy:
+                dpy = x11.XOpenDisplay(None)
+            if not dpy:
+                return False
+            self._x11 = x11
+            self._dpy = dpy
+            self._root = c_ulong(x11.XDefaultRootWindow(dpy))
+            return True
+        except Exception:
+            self._x11 = None
+            self._dpy = None
+            self._root = None
+            return False
+
+    def get_global(self) -> tuple[int | None, int | None, str]:
+        """Return (x, y, source). source: x11|gdk|none."""
+        if self._ensure_x11():
+            try:
+                rr = c_ulong(); cr = c_ulong(); rx = c_int(); ry = c_int(); wx = c_int(); wy = c_int(); mask = c_uint()
+                ok = self._x11.XQueryPointer(self._dpy, self._root, byref(rr), byref(cr), byref(rx), byref(ry), byref(wx), byref(wy), byref(mask))
+                if ok:
+                    return int(rx.value), int(ry.value), "x11"
+            except Exception:
+                # reset broken display connection
+                self._x11 = None
+                self._dpy = None
+                self._root = None
+        # GDK fallback
+        try:
+            display = Gdk.Display.get_default()
+            if display is None:
+                return (None, None, "none")
+            seat = display.get_default_seat()
+            if seat is None:
+                return (None, None, "none")
+            device = seat.get_pointer()
+            if device is None:
+                return (None, None, "none")
+            _screen, px, py = device.get_position()
+            return int(px), int(py), "gdk"
+        except Exception:
+            return (None, None, "none")
 
 class SysmonPanel(Gtk.Window):
     """Edge-docked panel that reveals on hover and hides when pointer leaves."""
@@ -53,6 +125,14 @@ class SysmonPanel(Gtk.Window):
         self._last_inside_ts = 0.0
         self._last_hide_ts = 0.0
         self._hide_delay_id: int | None = None
+        # Prevent hide->reveal loop when window slides under a stationary pointer.
+        self._reveal_armed = False
+        self._last_outside_ts = 0.0
+        self._last_global_pos: tuple[int, int] | None = None
+        self._last_global_move_ts = time.monotonic()
+        self._last_pointer_motion_ts = time.monotonic()
+        self._pointer_stale = False
+        self._pointer_query = _PointerQuery()
 
         self._refresh_stats()
         GLib.timeout_add(self.cfg.stats_interval_ms, self._refresh_stats)
@@ -226,6 +306,9 @@ class SysmonPanel(Gtk.Window):
         self.target_x = off_x
         self.hovering = False
         self.pointer_inside = False
+        self._reveal_armed = False
+        self._last_inside_ts = 0.0
+        self._last_outside_ts = time.monotonic()
         self.move(off_x, self.y)
 
         self.log.info(
@@ -251,48 +334,44 @@ class SysmonPanel(Gtk.Window):
         return monitor.get_workarea()
 
     def _slide_in_intro(self) -> bool:
-        self._last_inside_ts = time.monotonic()  # grace during intro
+        # Intro reveal should not trigger sticky hover state by itself.
+        self._last_inside_ts = 0.0
+        self._last_outside_ts = time.monotonic()
+        self._reveal_armed = not self._pointer_is_over_window()
         self._start_anim(self.shown_x, 0.50, mode="droplet")
         GLib.timeout_add(self.cfg.intro_visible_ms, self._auto_hide_after_intro)
         return False
 
     def _auto_hide_after_intro(self) -> bool:
-        if self._pointer_is_over_window():
-            return False
-        if not self.hovering:
+        # After intro, only stay open when pointer is actually over panel.
+        if not self._pointer_is_over_window():
+            self.hovering = False
+            self._reveal_armed = True
             self.hide_panel()
         return False
 
     # ----- pointer / hover -----
 
-    def _pointer_global(self) -> tuple[int, int] | tuple[None, None]:
+    def _pointer_global(self) -> tuple[int | None, int | None, str]:
         """Best-effort global pointer position (desktop coords)."""
-        # Root window pointer first (works well on X11/XWayland).
+        try:
+            px, py, src = self._pointer_query.get_global()
+            if px is not None:
+                return int(px), int(py), str(src)
+        except Exception:
+            pass
+
+        # Fallback: GDK root pointer.
         try:
             screen = Gdk.Screen.get_default()
             if screen is not None:
                 root = screen.get_root_window()
                 if root is not None:
                     _win, x, y, _mask = root.get_pointer()
-                    return int(x), int(y)
+                    return int(x), int(y), "gdk-root"
         except Exception:
             pass
-
-        # Fallback: seat pointer.
-        try:
-            display = Gdk.Display.get_default()
-            if display is None:
-                return (None, None)
-            seat = display.get_default_seat()
-            if seat is None:
-                return (None, None)
-            device = seat.get_pointer()
-            if device is None:
-                return (None, None)
-            _screen, px, py = device.get_position()
-            return int(px), int(py)
-        except Exception:
-            return (None, None)
+        return (None, None, "none")
 
     def _pointer_in_window(self) -> tuple[bool, float, float, int, int] | None:
         """Window-relative pointer state. Most reliable for hover hit-testing."""
@@ -317,7 +396,24 @@ class SysmonPanel(Gtk.Window):
         except Exception:
             return None
 
+    def _window_contains_global(self, px: int, py: int) -> bool:
+        try:
+            wx, wy = self.get_position()
+            ww, wh = self.get_size()
+        except Exception:
+            return False
+        return (wx <= px < wx + ww) and (wy <= py < wy + wh)
+
     def _pointer_is_over_window(self) -> bool:
+        """Robust hover test."""
+        px, py, src = self._pointer_global()
+        if px is not None:
+            inside = self._window_contains_global(px, py)
+            # GDK coords can freeze under XWayland; don't trust frozen "inside".
+            if inside and src != "x11" and self._pointer_stale:
+                return False
+            return inside
+
         rel = self._pointer_in_window()
         if rel is not None:
             return bool(rel[0])
@@ -331,51 +427,115 @@ class SysmonPanel(Gtk.Window):
 
             now = time.monotonic()
             is_hidden = (self.target_x == self.hidden_x and not self.animating)
+            is_hiding = (self.target_x == self.hidden_x and self.animating)
             is_fully_shown = (self.target_x == self.shown_x and not self.animating)
 
-            rel = self._pointer_in_window()
-            if rel is not None:
-                inside, rx, ry, ww, wh = rel
-            else:
-                ww, wh = self.get_size()
-                inside, rx, ry = False, -1.0, -1.0,  # no reliable info
-
-            px, py = self._pointer_global()
+            px, py, psrc = self._pointer_global()
             try:
                 wx, wy = self.get_position()
+                ww, wh = self.get_size()
             except Exception:
                 wx, wy = int(self.current_x), int(self.y)
+                ww, wh = self.get_size()
 
+            inside = False
+            rx = ry = -1.0
+            pointer_source = "none"
+            if px is not None:
+                pos = (int(px), int(py))
+                if self._last_global_pos != pos:
+                    self._last_global_pos = pos
+                    self._last_global_move_ts = now
+                inside = (wx <= px < wx + ww) and (wy <= py < wy + wh)
+                rx = float(px - wx)
+                ry = float(py - wy)
+                pointer_source = str(psrc)
+            else:
+                rel = self._pointer_in_window()
+                if rel is not None:
+                    inside, rx, ry, ww, wh = rel
+                    pointer_source = "window"
+
+            global_age = now - self._last_global_move_ts
+            motion_age = now - self._last_pointer_motion_ts
+            # For X11 source, coordinate staleness means pointer likely didn't move.
+            # For GDK source, coords can freeze even while pointer moves (untrusted).
+            self._pointer_stale = (pointer_source != "x11" and pointer_source != "window" and global_age > 0.8 and motion_age > 0.8)
+
+            stale_inside = bool(inside and self._pointer_stale)
+            hidden_stale_block = bool(is_hidden and stale_inside)
+
+            # Frozen GDK coords fallback (untrusted source only).
+            # Never auto-close while pointer is (or appears) over shown panel: user requested
+            # panel stays open whenever mouse is on panel, regardless of time/movement.
+            # X11 source provides fresh coords and is trusted below.
+            if stale_inside and self.target_x == self.hidden_x:
+                inside = False
+                pointer_source = "stale-global-hiding"
+                self._last_inside_ts = min(self._last_inside_ts, now - self.cfg.hide_grace_s - 0.1)
+            elif stale_inside and self.target_x == self.shown_x:
+                # Keep open (no timeout). Real leave will be handled by fresh coords/events.
+                pointer_source = "stale-global-inside-keepopen"
+
+            # Fresh X11 coords: while mouse is on panel, keep open regardless of time/motion.
+            if pointer_source == "x11" and inside and self.target_x == self.shown_x:
+                self._last_inside_ts = now
+                self.hovering = True
             self.pointer_inside = bool(inside)
             if inside:
                 self._last_inside_ts = now
+            else:
+                self._last_outside_ts = now
+                # Arm reveal only after pointer was truly outside for a moment.
+                if (now - self._last_hide_ts) >= self.cfg.reveal_cooldown_s and (now - max(self._last_inside_ts, self._last_hide_ts)) >= 0.12:
+                    self._reveal_armed = True
 
             if self.cfg.debug and (now - getattr(self, "_last_dbg", 0.0) > 0.6):
                 self._last_dbg = now
                 self.log.info(
                     f"poll gxy={px},{py} rel={rx:.0f},{ry:.0f} win={wx},{wy},{ww},{wh} "
                     f"inside={inside} hidden={is_hidden} shown={is_fully_shown} tx={self.target_x} "
-                    f"anim={self.animating} hover={self.hovering}"
+                    f"anim={self.animating} hover={self.hovering} armed={self._reveal_armed} "
+                    f"src={pointer_source} gage={global_age:.2f} mage={motion_age:.2f} stale={self._pointer_stale}"
                 )
 
+            # Hidden: reveal only on a fresh hover (pointer came from outside).
             if is_hidden:
-                # Only the handle strip is visible; pointer over window means over handle.
-                if inside:
-                    if (now - self._last_hide_ts) < self.cfg.reveal_cooldown_s:
-                        return True
+                if (not hidden_stale_block) and inside and self._reveal_armed and (now - self._last_hide_ts) >= self.cfg.reveal_cooldown_s:
                     self.hovering = True
                     self._last_inside_ts = now
+                    self._last_pointer_motion_ts = now
+                    self._pointer_stale = False
+                    self._reveal_armed = False
                     self.log.info(f"reveal trigger rel={rx:.0f},{ry:.0f} gxy={px},{py} win={wx},{wy}")
                     self._start_anim(self.shown_x, self.cfg.reveal_duration_s, mode="droplet")
-                else:
+                elif not inside:
+                    self.hovering = False
+                    # keep armed true once outside; stale false state can block reveal
+                    if (now - self._last_hide_ts) >= 0.05:
+                        self._reveal_armed = True
+                return True
+
+            # Hiding: ignore stationary pointer; but allow intentional re-hover.
+            if is_hiding:
+                if inside and self._reveal_armed and (now - self._last_hide_ts) >= 0.05:
+                    self.hovering = True
+                    self._last_inside_ts = now
+                    self._reveal_armed = False
+                    self.log.info("reveal during hide (intentional hover)")
+                    self._start_anim(self.shown_x, self.cfg.reveal_duration_s, mode="droplet")
+                elif not inside:
                     self.hovering = False
                 return True
 
-            # While animating: do not flip direction (prevents flicker loops).
+            # While revealing/opening: keep open only while pointer is inside.
             if self.animating:
                 if inside:
                     self.hovering = True
                     self._last_inside_ts = now
+                elif (now - self._last_inside_ts) >= 0.08:
+                    self.hovering = False
+                    self.hide_panel()
                 return True
 
             if inside:
@@ -384,10 +544,11 @@ class SysmonPanel(Gtk.Window):
 
             # Fully shown but pointer outside: hide after grace period.
             self.hovering = False
-            if is_fully_shown and (now - self._last_inside_ts) >= self.cfg.hide_grace_s:
+            outside_for = now - self._last_inside_ts
+            if is_fully_shown and outside_for >= self.cfg.hide_grace_s:
                 self.log.info(
                     f"hide now rel={rx:.0f},{ry:.0f} gxy={px},{py} win={wx},{wy},{ww},{wh} "
-                    f"dt={now - self._last_inside_ts:.2f}"
+                    f"dt={outside_for:.2f} src={pointer_source}"
                 )
                 self.hide_panel()
             return True
@@ -400,41 +561,75 @@ class SysmonPanel(Gtk.Window):
         now = time.monotonic()
         if (now - self._last_hide_ts) < 0.25:
             return False
+        # Don't mark as motion here: synthetic enter events can repeat while pointer is stale.
+
         is_hidden = (self.target_x == self.hidden_x and not self.animating)
         if is_hidden:
-            if self._pointer_is_over_window():
+            # Reveal only if pointer was outside before (fresh hover).
+            if self._reveal_armed and self._pointer_is_over_window():
                 self.hovering = True
                 self._last_inside_ts = now
+                self._last_pointer_motion_ts = now
+                self._reveal_armed = False
                 self.log.info("enter reveal")
                 self._start_anim(self.shown_x, self.cfg.reveal_duration_s, mode="droplet")
             return False
 
-        self.hovering = True
-        self._last_inside_ts = now
-        if self._hide_delay_id:
-            GLib.source_remove(self._hide_delay_id)
-            self._hide_delay_id = None
-        if self.target_x != self.shown_x and not self.animating:
-            self._start_anim(self.shown_x, 0.30, mode="droplet")
-        self.log.info("enter-notify")
+        if self._pointer_is_over_window():
+            self.hovering = True
+            self._last_inside_ts = now
+            self._last_pointer_motion_ts = now
+            if self._hide_delay_id:
+                GLib.source_remove(self._hide_delay_id)
+                self._hide_delay_id = None
+            if self.target_x != self.shown_x and not self.animating:
+                self._start_anim(self.shown_x, 0.30, mode="droplet")
+            self.log.info("enter-notify")
         return False
 
-    def _on_motion(self, _widget: Gtk.Widget, _event: Gdk.EventMotion) -> bool:
+    def _on_motion(self, _widget: Gtk.Widget, event: Gdk.EventMotion) -> bool:
+        now = time.monotonic()
+        self._last_pointer_motion_ts = now
+        self._last_inside_ts = now
+        self.pointer_inside = True
+        self.hovering = True
+        # Motion event is a strong "inside" signal.
+        try:
+            # Update global cache from event coords (window-relative) + window origin.
+            wx, wy = self.get_position()
+            self._last_global_pos = (int(wx + event.x), int(wy + event.y))
+            self._last_global_move_ts = now
+        except Exception:
+            pass
         return False
 
     def _on_leave(self, _widget: Gtk.Widget, _event: Gdk.EventCrossing) -> bool:
-        """Defensive leave handler with geometry confirmation."""
-        if self.animating:
-            return False
+        """Defensive leave handler."""
         if self.target_x == self.hidden_x:
             return False
-        if self._pointer_is_over_window():
+
+        # Don't trust stale global-inside checks; leave event means cursor likely left.
+        now = time.monotonic()
+        motion_age = now - self._last_pointer_motion_ts
+        px, py, src = self._pointer_global()
+        if px is not None and src == "x11" and self._window_contains_global(px, py):
+            # fresh real coords still inside (enter/leave bounce)
+            self._last_inside_ts = now
+            self.hovering = True
+            return False
+        if (not self._pointer_stale) and motion_age < 0.2 and self._pointer_is_over_window():
+            # fresh evidence still inside (rare enter/leave bounce)
             return False
 
         self.hovering = False
+        self.pointer_inside = False
+        self._last_outside_ts = now
+        # mark last_inside as "left now" so hide grace counts from actual leave
+        self._last_inside_ts = min(self._last_inside_ts, now)
         if not self._hide_delay_id:
             self.log.info("leave-notify -> schedule hide")
-            self._hide_delay_id = GLib.timeout_add(180, self._delayed_hide)
+            self._hide_delay_id = GLib.timeout_add(120, self._delayed_hide)
+        self.hide_panel()
         return False
 
     def _delayed_hide(self) -> bool:
@@ -442,24 +637,50 @@ class SysmonPanel(Gtk.Window):
         try:
             if self._pointer_is_over_window():
                 self.hovering = True
-                if self.target_x != self.shown_x:
-                    self._start_anim(self.shown_x, 0.30, mode="droplet")
+                self._last_inside_ts = time.monotonic()
+                if self.target_x != self.shown_x and not self.animating:
+                    self._start_anim(self.shown_x, 0.24, mode="droplet")
                 self.log.info("delayed hide cancelled: pointer inside window")
                 return False
         except Exception as exc:
             self.log.error("delayed_hide", exc)
 
-        if not self.hovering:
-            self.log.info("delayed hide -> hide_panel")
+        now = time.monotonic()
+        px, py, src = self._pointer_global()
+        if px is not None and src == "x11" and self._window_contains_global(px, py):
+            self.hovering = True
+            self._last_inside_ts = now
+            return False
+        # If pointer is stale, trust leave/motion timestamps, not frozen global-inside.
+        if not self._pointer_stale and self._pointer_is_over_window():
+            self.hovering = True
+            self._last_inside_ts = now
+            return False
+
+        outside_for = now - self._last_inside_ts
+        if outside_for >= self.cfg.hide_grace_s:
+            self.hovering = False
+            self.log.info(f"delayed hide -> hide_panel dt={outside_for:.2f} stale={self._pointer_stale}")
             self.hide_panel()
+        else:
+            # try again shortly
+            wait_ms = max(40, int((self.cfg.hide_grace_s - outside_for) * 1000))
+            self._hide_delay_id = GLib.timeout_add(wait_ms, self._delayed_hide)
         return False
 
     # ----- animation / stats -----
+
+    def _cancel_hide_delay(self) -> None:
+        if self._hide_delay_id:
+            GLib.source_remove(self._hide_delay_id)
+            self._hide_delay_id = None
 
     def _start_anim(self, target_x: int, duration_s: float, mode: str = "droplet") -> None:
         target_x = int(target_x)
         if self.target_x == target_x and (self.animating or abs(self.current_x - target_x) < 2):
             return
+        if target_x == self.shown_x:
+            self._cancel_hide_delay()
         self.anim_from = self.current_x
         self.target_x = target_x
         self.anim_t0 = time.monotonic()
@@ -471,11 +692,17 @@ class SysmonPanel(Gtk.Window):
         )
 
     def hide_panel(self) -> None:
-        if self.hovering:
+        if self.hovering and not self._pointer_stale:
             return
         if self.target_x == self.hidden_x and (self.animating or abs(self.current_x - self.hidden_x) < 2):
             return
         self._last_hide_ts = time.monotonic()
+        # Require a real outside->inside transition before next reveal.
+        over = self._pointer_is_over_window()
+        self._reveal_armed = not (over and not self._pointer_stale)
+        if over and self._pointer_stale:
+            # Frozen pointer under hidden/shrinking panel: don't auto-reopen.
+            self.hovering = False
         self._start_anim(self.hidden_x, self.cfg.hide_duration_s, mode="droplet")
 
     def _animate_tick(self) -> bool:
