@@ -3,11 +3,20 @@
 This module isolates everything platform/tooling specific (``psutil``,
 ``nvidia-smi``, Linux sysfs) from the UI. Each ``sample_*`` method returns a
 small immutable dataclass, so the UI never has to know where a number came
-from.
+from — or what unit it is in. **Every display string is built here**, which
+keeps units consistent across the panel:
+
+* network / disk rates -> fixed ``MB/s`` with two decimals (``12.40 MB/s``);
+* GPU memory           -> fixed ``GB`` with two decimals (``0.02 GB``);
+* RAM                  -> ``used/ceiling`` in ``GB``, where the ceiling is the
+  real total rounded up to the next power of two (a 32 GB kit reports ~31.4
+  GiB after firmware reservations, but the ceiling stays the standard
+  ``32.0 GB`` and follows the machine after an upgrade or downgrade).
 
 Rate-based metrics (network, disk) are computed from counter deltas over the
-elapsed time between samples, with an adaptive peak so the gauges stay
-readable whether the machine is idle or saturated.
+elapsed time between samples. Their gauges use **fixed scales** (not adaptive
+ones) so a given number always maps to the same arc: 0..100 MB/s for network
+and 0..200 MB/s for disk.
 """
 
 from __future__ import annotations
@@ -21,27 +30,60 @@ import time
 
 import psutil
 
+# ---------------------------------------------------------------------------
+# Fixed display scales (documented in README.md and docs/CONFIG.md)
+# ---------------------------------------------------------------------------
+
+#: Network gauge full scale: 0 .. 100 MB/s (saturates a 1 Gbps link).
+NET_SATURATION_BPS = 100 * 1024**2
+
+#: Disk gauge full scale: 0 .. 200 MB/s.
+DISK_SATURATION_BPS = 200 * 1024**2
+
+_BYTES_PER_MB = 1024.0**2
+_BYTES_PER_GB = 1024.0**3
+
 
 def _clamp01(value: float) -> float:
     """Clamp ``value`` into the 0..1 range."""
     return max(0.0, min(1.0, value))
 
 
-def format_bytes(num_bytes: float) -> str:
-    """Format a byte count using binary units (``B``, ``KB``, ``MB``, ...)."""
-    value = float(max(0, num_bytes))
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if value < 1024 or unit == "TB":
-            if unit == "B":
-                return f"{int(value)} B"
-            return f"{value:.1f} {unit}"
-        value /= 1024
-    return f"{value:.1f} TB"
+# ---------------------------------------------------------------------------
+# Unit formatting — the single source of truth for display strings
+# ---------------------------------------------------------------------------
 
 
-def format_rate(bytes_per_sec: float) -> str:
-    """Format a byte rate, e.g. ``1.2 MB/s``."""
-    return f"{format_bytes(bytes_per_sec)}/s"
+def format_mbps(bytes_per_sec: float) -> str:
+    """Format a byte rate as a fixed ``MB/s`` string, e.g. ``12.40 MB/s``."""
+    return f"{max(0.0, bytes_per_sec) / _BYTES_PER_MB:.2f} MB/s"
+
+
+def format_gb(num_bytes: float) -> str:
+    """Format a byte count as a fixed ``GB`` string with two decimals.
+
+    Used for GPU memory, where 20 MB must read as ``0.02 GB``.
+    """
+    return f"{max(0.0, num_bytes) / _BYTES_PER_GB:.2f} GB"
+
+
+def ram_scale_bytes(total_bytes: int) -> int:
+    """Standard RAM ceiling: the real total rounded up to a power of two.
+
+    RAM is sold in powers of two, so a 32 GB kit often exposes ~31.4 GiB once
+    firmware/iGPU reservations are subtracted. Rounding *up* keeps the
+    ceiling at the standard ``32.0 GB`` (never an odd ``31.x``) and adapts by
+    itself after an upgrade or downgrade — nothing is hard-coded.
+    """
+    if total_bytes <= 0:
+        return 1
+    # Smallest power of two >= total_bytes (total=2**n -> 2**n, not 2**(n+1)).
+    return 1 << (total_bytes - 1).bit_length()
+
+
+# ---------------------------------------------------------------------------
+# Sample dataclasses
+# ---------------------------------------------------------------------------
 
 
 @dataclass(slots=True)
@@ -51,14 +93,37 @@ class CpuSample:
     percent: float  # 0..100
     cores: int
 
+    @property
+    def label(self) -> str:
+        """Detail line shown under the CPU percentage."""
+        return f"{self.cores} cores"
+
 
 @dataclass(slots=True)
 class MemorySample:
-    """Physical memory snapshot."""
+    """Physical memory snapshot.
 
-    percent: float  # 0..100
+    ``scale_bytes`` is the standard ceiling (see :func:`ram_scale_bytes`);
+    both the gauge fraction and the label are computed against it so the arc
+    and the ``used/ceiling`` text can never disagree.
+    """
+
+    percent: float  # 0..100 against scale_bytes
     used_bytes: int
-    total_bytes: int
+    total_bytes: int  # real total reported by the OS
+    scale_bytes: int  # standard power-of-two ceiling
+
+    @property
+    def label(self) -> str:
+        """``used/ceiling`` in GB with one decimal, e.g. ``12.0/32.0 GB``.
+
+        The unit appears once, at the end, exactly like the original
+        ``used/total`` rendering.
+        """
+        return (
+            f"{self.used_bytes / _BYTES_PER_GB:.1f}/"
+            f"{self.scale_bytes / _BYTES_PER_GB:.1f} GB"
+        )
 
 
 @dataclass(slots=True)
@@ -67,7 +132,7 @@ class GpuSample:
 
     available: bool
     percent: float = 0.0  # 0..100
-    label: str = "N/A"
+    label: str = "N/A"  # fixed GB string, built by the sampler
 
 
 @dataclass(slots=True)
@@ -76,8 +141,18 @@ class NetworkSample:
 
     down_bps: float
     up_bps: float
-    down_frac: float  # 0..1, scaled against an adaptive peak
-    up_frac: float  # 0..1, scaled against an adaptive peak
+    down_frac: float  # 0..1 against NET_SATURATION_BPS
+    up_frac: float  # 0..1 against NET_SATURATION_BPS
+
+    @property
+    def down_rate(self) -> str:
+        """Fixed ``MB/s`` string for the download rate."""
+        return format_mbps(self.down_bps)
+
+    @property
+    def up_rate(self) -> str:
+        """Fixed ``MB/s`` string for the upload rate."""
+        return format_mbps(self.up_bps)
 
 
 @dataclass(slots=True)
@@ -87,7 +162,12 @@ class DiskSample:
     read_bps: float
     write_bps: float
     activity_frac: float  # 0..1
-    label: str
+    label: str  # ``R <MB/s>  W <MB/s>``, built by the sampler
+
+
+# ---------------------------------------------------------------------------
+# Raw counter readers (best-effort, never raise)
+# ---------------------------------------------------------------------------
 
 
 def _net_totals() -> tuple[float, float]:
@@ -111,11 +191,17 @@ def _disk_totals() -> tuple[float, float, float]:
     return float(counters.read_bytes), float(counters.write_bytes), busy
 
 
+# ---------------------------------------------------------------------------
+# Sampler
+# ---------------------------------------------------------------------------
+
+
 class SystemSampler:
     """Stateful sampler that turns raw counters into display-ready samples.
 
     The sampler owns the previous counter values so callers only have to ask
-    for "the current reading" on a fixed interval.
+    for "the current reading" on a fixed interval. All display strings and
+    gauge fractions are produced here — the UI only renders them.
     """
 
     def __init__(self) -> None:
@@ -124,9 +210,6 @@ class SystemSampler:
         self._last_net = (recv, sent)
         read, write, busy = _disk_totals()
         self._last_disk = (read, write, busy)
-        self._net_peak_down = 1024.0 * 64.0
-        self._net_peak_up = 1024.0 * 64.0
-        self._disk_peak = 1024.0 * 256.0
         # Prime CPU percent so the first real sample is meaningful.
         psutil.cpu_percent(interval=None)
 
@@ -140,12 +223,15 @@ class SystemSampler:
         )
 
     def sample_memory(self) -> MemorySample:
-        """Physical memory usage."""
+        """Physical memory usage against the standard power-of-two ceiling."""
         mem = psutil.virtual_memory()
+        scale = ram_scale_bytes(int(mem.total))
+        used = int(mem.used)
         return MemorySample(
-            percent=float(mem.percent),
-            used_bytes=int(mem.used),
+            percent=_clamp01(used / max(1, scale)) * 100.0,
+            used_bytes=used,
             total_bytes=int(mem.total),
+            scale_bytes=scale,
         )
 
     # ----- GPU --------------------------------------------------------
@@ -192,7 +278,7 @@ class SystemSampler:
         return GpuSample(
             available=True,
             percent=util,
-            label=f"{format_bytes(used)}/{format_bytes(total)}",
+            label=f"{format_gb(used)}/{format_gb(total)}",
         )
 
     @staticmethod
@@ -212,7 +298,7 @@ class SystemSampler:
                         used = int(fh.read().strip())
                     with open(total_path, "r", encoding="utf-8") as fh:
                         total = int(fh.read().strip())
-                    label = f"{format_bytes(used)}/{format_bytes(total)}"
+                    label = f"{format_gb(used)}/{format_gb(total)}"
                 else:
                     label = "active"
                 return GpuSample(available=True, percent=util, label=label)
@@ -222,20 +308,12 @@ class SystemSampler:
 
     # ----- rate metrics -----------------------------------------------
 
-    @staticmethod
-    def _adapt_peak(current: float, sample: float, *, floor: float) -> float:
-        """Track a slowly-decaying peak so the gauge scale stays useful.
-
-        The peak rises instantly to a new maximum and decays gently toward the
-        floor, which keeps the bar responsive to bursts without letting one
-        spike permanently squash the scale.
-        """
-        if sample > current:
-            return sample
-        return max(floor, current * 0.92 + sample * 0.08)
-
     def sample_disk(self, dt: float) -> DiskSample:
-        """Disk read/write rates and an activity fraction over ``dt`` seconds."""
+        """Disk read/write rates and an activity fraction over ``dt`` seconds.
+
+        The throughput fraction uses the fixed ``DISK_SATURATION_BPS`` scale;
+        when the kernel exposes busy time it is the better activity signal.
+        """
         read_now, write_now, busy_now = _disk_totals()
         last_read, last_write, last_busy = self._last_disk
         self._last_disk = (read_now, write_now, busy_now)
@@ -247,12 +325,10 @@ class SystemSampler:
         busy_frac = _clamp01(busy_ms / (dt * 1000.0))
 
         current = max(read_bps, write_bps)
-        self._disk_peak = self._adapt_peak(self._disk_peak, current, floor=1024.0 * 256.0)
-        throughput_frac = _clamp01(current / max(self._disk_peak, 1.0))
-        # Busy time is the better signal when the kernel exposes it.
+        throughput_frac = _clamp01(current / DISK_SATURATION_BPS)
         activity = busy_frac if busy_ms > 0 else throughput_frac
 
-        label = f"R {format_rate(read_bps)}  W {format_rate(write_bps)}"
+        label = f"R {format_mbps(read_bps)}  W {format_mbps(write_bps)}"
         return DiskSample(
             read_bps=read_bps,
             write_bps=write_bps,
@@ -272,13 +348,11 @@ class SystemSampler:
 
         down = max(0.0, (recv_now - last_recv) / dt)
         up = max(0.0, (sent_now - last_sent) / dt)
-        self._net_peak_down = self._adapt_peak(self._net_peak_down, down, floor=1024.0 * 64.0)
-        self._net_peak_up = self._adapt_peak(self._net_peak_up, up, floor=1024.0 * 64.0)
 
         net_sample = NetworkSample(
             down_bps=down,
             up_bps=up,
-            down_frac=_clamp01(down / max(self._net_peak_down, 1.0)),
-            up_frac=_clamp01(up / max(self._net_peak_up, 1.0)),
+            down_frac=_clamp01(down / NET_SATURATION_BPS),
+            up_frac=_clamp01(up / NET_SATURATION_BPS),
         )
         return net_sample, self.sample_disk(dt)

@@ -27,7 +27,7 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 from ..config import Config
 from ..logging_utils import DebugLogger
 from ..platform_compat import wants_override_redirect
-from ..sensors import SystemSampler, format_bytes, format_rate
+from ..sensors import SystemSampler
 from ..theme import BG, BORDER, MUTED
 from .cairo_utils import hex_to_rgba
 from .gauges import CircleGauge, NetGauge
@@ -475,27 +475,23 @@ class SysmonPanel(Gtk.Window):
             f"{time.strftime('%H:%M:%S')}</span>"
         )
 
+        # Every label/unit is produced by the sampler; the UI only adds the
+        # arrow glyphs for the split network gauge.
         cpu = self.sampler.sample_cpu()
-        self.cpu.set_data(cpu.percent / 100.0, f"{cpu.cores} cores")
+        self.cpu.set_data(cpu.percent / 100.0, cpu.label)
 
         mem = self.sampler.sample_memory()
-        self.ram.set_data(
-            mem.percent / 100.0,
-            f"{format_bytes(mem.used_bytes)}/{format_bytes(mem.total_bytes)}",
-        )
+        self.ram.set_data(mem.percent / 100.0, mem.label)
 
         gpu = self.sampler.sample_gpu()
-        if not gpu.available:
-            self.gpu.set_data(0.0, "N/A")
-        else:
-            self.gpu.set_data(gpu.percent / 100.0, gpu.label)
+        self.gpu.set_data(gpu.percent / 100.0 if gpu.available else 0.0, gpu.label)
 
         net, disk = self.sampler.sample_network_and_disk()
         self.net.set_data(
             net.down_frac,
             net.up_frac,
-            f"↓ {format_rate(net.down_bps)}",
-            f"↑ {format_rate(net.up_bps)}",
+            f"↓ {net.down_rate}",
+            f"↑ {net.up_rate}",
         )
         self.disk.set_data(disk.activity_frac, disk.label)
         return True

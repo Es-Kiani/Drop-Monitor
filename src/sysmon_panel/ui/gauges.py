@@ -33,16 +33,14 @@ class CircleGauge(Gtk.DrawingArea):
         self.frac = 0.0
         self.target = 0.0
         self.value_text = ""
-        self.sub_text = ""
 
         self.set_size_request(128, 124)
         self.set_halign(Gtk.Align.CENTER)
         self.connect("draw", self._on_draw)
 
-    def set_data(self, frac: float, value_text: str = "", sub_text: str = "") -> None:
+    def set_data(self, frac: float, value_text: str = "") -> None:
         self.target = max(0.0, min(1.0, float(frac)))
         self.value_text = value_text
-        self.sub_text = sub_text
 
     def animate_step(self) -> None:
         delta = self.target - self.frac
@@ -118,7 +116,13 @@ class CircleGauge(Gtk.DrawingArea):
 
 
 class NetGauge(Gtk.DrawingArea):
-    """Split circular gauge for network up/down with liquid-style fill."""
+    """Split circular gauge for network up/down with a gauge-style fill.
+
+    Each half fills exactly like :class:`CircleGauge` does: an arc that grows
+    from 12 o'clock toward 6 o'clock with a round cap, so the value reads as
+    a gauge filling a circular tube — not as a liquid surface cut flat at the
+    top. Left half = upload, right half = download.
+    """
 
     def __init__(self, config: Config | None = None) -> None:
         super().__init__()
@@ -127,8 +131,9 @@ class NetGauge(Gtk.DrawingArea):
         self.up_frac = 0.0
         self.down_target = 0.0
         self.up_target = 0.0
-        self.down_text = "↓ 0 B/s"
-        self.up_text = "↑ 0 B/s"
+        # Units come from the sampler; only the arrow glyphs belong to the UI.
+        self.down_text = "↓ 0.00 MB/s"
+        self.up_text = "↑ 0.00 MB/s"
 
         self.set_size_request(128, 124)
         self.set_halign(Gtk.Align.CENTER)
@@ -159,71 +164,60 @@ class NetGauge(Gtk.DrawingArea):
         c_down, c_down2 = COLORS["net"]
         c_up, c_up2 = NET_UP
 
-        # Track
+        # Track (the empty tube)
         cr.set_line_width(line_w)
         cr.set_line_cap(cairo.LINE_CAP_BUTT)
         cr.set_source_rgba(*hex_to_rgba(TRACK))
         cr.arc(cx, cy, radius, 0, 2 * math.pi)
         cr.stroke()
 
-        pad = line_w / 2 + 1.5
+        top = -math.pi / 2  # 12 o'clock, where every fill starts
 
-        def draw_half(fill_frac: float, *, left: bool, color_a: str, color_b: str) -> None:
+        def draw_half(fill_frac: float, *, counterclockwise: bool, color_a: str, color_b: str) -> None:
+            """Fill one half of the split gauge from 12 o'clock toward 6 o'clock.
+
+            The fill is an arc with a round cap — the same recipe as
+            :meth:`CircleGauge._on_draw` — so it follows the circular tube and
+            its leading edge is rounded, never a horizontal cut.
+            """
             fill = max(0.0, min(1.0, float(fill_frac)))
-            cr.save()
-            if left:
-                cr.rectangle(cx - radius - pad, cy - radius - pad, radius + pad, (radius + pad) * 2)
-                arc_a1, arc_a2 = math.pi / 2, 3 * math.pi / 2
-            else:
-                cr.rectangle(cx, cy - radius - pad, radius + pad, (radius + pad) * 2)
-                arc_a1, arc_a2 = -math.pi / 2, math.pi / 2
-            cr.clip()
+            half = math.pi * fill if not counterclockwise else -math.pi * fill
 
-            # Base tint
+            def sweep(angle_end: float) -> None:
+                if counterclockwise:
+                    cr.arc_negative(cx, cy, radius, top, angle_end)
+                else:
+                    cr.arc(cx, cy, radius, top, angle_end)
+
+            # Base tint over the whole half (the "empty" part of the tube).
             cr.set_source_rgba(*hex_to_rgba(color_a, 0.10))
             cr.set_line_width(line_w)
             cr.set_line_cap(cairo.LINE_CAP_BUTT)
-            cr.arc(cx, cy, radius, arc_a1, arc_a2)
+            sweep(top + (math.pi if not counterclockwise else -math.pi))
             cr.stroke()
 
-            if fill > 0.001:
-                bottom = cy + radius + pad
-                top = (cy + radius) - (2 * radius * fill)
-                # Small liquid surface wave, disabled near empty/full to avoid clipping artifacts.
-                wave = 1.8 * math.sin(fill * math.pi) * (1.0 - abs(fill - 0.5) * 0.3)
-                if fill >= 0.995:
-                    top = cy - radius - pad
-                    wave = 0.0
-                if fill <= 0.01:
-                    wave = 0.0
+            if fill <= 0.001:
+                return
 
-                cr.save()
-                x0 = cx - radius - pad - 2
-                x1 = cx + radius + pad + 2
-                mid = (x0 + x1) / 2
-                cr.new_path()
-                cr.move_to(x0, bottom)
-                cr.line_to(x0, top)
-                cr.curve_to(x0 + (mid - x0) * 0.45, top - wave, mid - (mid - x0) * 0.15, top + wave * 0.6, mid, top)
-                cr.curve_to(mid + (x1 - mid) * 0.15, top - wave * 0.6, x1 - (x1 - mid) * 0.45, top + wave, x1, top)
-                cr.line_to(x1, bottom)
-                cr.close_path()
-                cr.clip()
+            # Soft halo around the filled part (same as CircleGauge).
+            cr.set_line_width(line_w + 2.2)
+            cr.set_source_rgba(*hex_to_rgba(color_a, 0.10))
+            sweep(top + half)
+            cr.stroke()
 
-                grad = cairo.LinearGradient(cx, cy + radius, cx, cy - radius)
-                grad.add_color_stop_rgba(0.0, *hex_to_rgba(color_b, 1.0))
-                grad.add_color_stop_rgba(1.0, *hex_to_rgba(color_a, 1.0))
-                cr.set_source(grad)
-                cr.set_line_width(line_w)
-                cr.set_line_cap(cairo.LINE_CAP_BUTT)
-                cr.arc(cx, cy, radius, arc_a1, arc_a2)
-                cr.stroke()
-                cr.restore()
-            cr.restore()
+            # Gradient body with a round leading cap.
+            grad = cairo.LinearGradient(cx, cy + radius, cx, cy - radius)
+            grad.add_color_stop_rgba(0.0, *hex_to_rgba(color_b, 1.0))
+            grad.add_color_stop_rgba(1.0, *hex_to_rgba(color_a, 1.0))
+            cr.set_source(grad)
+            cr.set_line_width(line_w)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            sweep(top + half)
+            cr.stroke()
 
         # Left = upload, right = download (as requested).
-        draw_half(self.up_frac, left=True, color_a=c_up, color_b=c_up2)
-        draw_half(self.down_frac, left=False, color_a=c_down, color_b=c_down2)
+        draw_half(self.up_frac, counterclockwise=True, color_a=c_up, color_b=c_up2)
+        draw_half(self.down_frac, counterclockwise=False, color_a=c_down, color_b=c_down2)
 
         # Divider
         cr.set_source_rgba(*hex_to_rgba(BG, 1.0))
@@ -257,10 +251,8 @@ class NetGauge(Gtk.DrawingArea):
         cr.line_to(ax + 3.2, cy + 2.5)
         cr.stroke()
 
-        # Labels
-        up_txt = f"↑ {self.up_text.replace('↑', '').strip()}"
-        dn_txt = f"↓ {self.down_text.replace('↓', '').strip()}"
+        # Labels (text already carries the arrow; units come from sensors)
         text_y = cy + radius + 24
-        draw_center_text(cr, up_txt, cx, text_y, width - 2, 9.8, c_up, 0.98, bold=True)
-        draw_center_text(cr, dn_txt, cx, text_y + 12, width - 2, 9.8, c_down, 0.98, bold=True)
+        draw_center_text(cr, self.up_text, cx, text_y, width - 2, 9.8, c_up, 0.98, bold=True)
+        draw_center_text(cr, self.down_text, cx, text_y + 12, width - 2, 9.8, c_down, 0.98, bold=True)
         return False

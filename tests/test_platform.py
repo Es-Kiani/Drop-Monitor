@@ -1,4 +1,4 @@
-"""Tests for unit/format helpers and platform compatibility."""
+"""Tests for platform compatibility helpers."""
 
 from __future__ import annotations
 
@@ -10,20 +10,6 @@ from sysmon_panel.platform_compat import (
     default_debug_log_path,
     host_os,
 )
-from sysmon_panel.sensors import format_bytes, format_rate
-
-
-def test_format_bytes_binary_units() -> None:
-    assert format_bytes(0) == "0 B"
-    assert format_bytes(999) == "999 B"
-    assert format_bytes(1024) == "1.0 KB"
-    assert format_bytes(1536) == "1.5 KB"
-    assert format_bytes(1024**3) == "1.0 GB"
-    assert format_bytes(-5) == "0 B"
-
-
-def test_format_rate_appends_per_second() -> None:
-    assert format_rate(2048) == "2.0 KB/s"
 
 
 def test_host_os_is_one_of_the_known_values() -> None:
