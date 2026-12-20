@@ -171,29 +171,32 @@ class NetGauge(Gtk.DrawingArea):
         cr.arc(cx, cy, radius, 0, 2 * math.pi)
         cr.stroke()
 
-        top = -math.pi / 2  # 12 o'clock, where every fill starts
+        bottom = math.pi / 2  # 6 o'clock: fill grows upward (bottom -> top)
 
-        def draw_half(fill_frac: float, *, counterclockwise: bool, color_a: str, color_b: str) -> None:
-            """Fill one half of the split gauge from 12 o'clock toward 6 o'clock.
+        def draw_half(fill_frac: float, *, side: str, color_a: str, color_b: str) -> None:
+            """Fill one half of the split gauge from 6 o'clock toward 12 o'clock.
 
-            The fill is an arc with a round cap — the same recipe as
-            :meth:`CircleGauge._on_draw` — so it follows the circular tube and
-            its leading edge is rounded, never a horizontal cut.
+            Arc + round cap = circular tube fill (not a flat liquid surface).
+            side='left' uses the left semicircle, side='right' the right one.
             """
             fill = max(0.0, min(1.0, float(fill_frac)))
-            half = math.pi * fill if not counterclockwise else -math.pi * fill
+            # left side: bottom -> top goes clockwise (positive angle delta)
+            # right side: bottom -> top goes counterclockwise (negative angle delta)
+            clockwise = side == "left"
+            half = math.pi * fill if clockwise else -math.pi * fill
+            full = math.pi if clockwise else -math.pi
 
             def sweep(angle_end: float) -> None:
-                if counterclockwise:
-                    cr.arc_negative(cx, cy, radius, top, angle_end)
+                if clockwise:
+                    cr.arc(cx, cy, radius, bottom, angle_end)
                 else:
-                    cr.arc(cx, cy, radius, top, angle_end)
+                    cr.arc_negative(cx, cy, radius, bottom, angle_end)
 
             # Base tint over the whole half (the "empty" part of the tube).
             cr.set_source_rgba(*hex_to_rgba(color_a, 0.10))
             cr.set_line_width(line_w)
             cr.set_line_cap(cairo.LINE_CAP_BUTT)
-            sweep(top + (math.pi if not counterclockwise else -math.pi))
+            sweep(bottom + full)
             cr.stroke()
 
             if fill <= 0.001:
@@ -202,7 +205,7 @@ class NetGauge(Gtk.DrawingArea):
             # Soft halo around the filled part (same as CircleGauge).
             cr.set_line_width(line_w + 2.2)
             cr.set_source_rgba(*hex_to_rgba(color_a, 0.10))
-            sweep(top + half)
+            sweep(bottom + half)
             cr.stroke()
 
             # Gradient body with a round leading cap.
@@ -212,12 +215,12 @@ class NetGauge(Gtk.DrawingArea):
             cr.set_source(grad)
             cr.set_line_width(line_w)
             cr.set_line_cap(cairo.LINE_CAP_ROUND)
-            sweep(top + half)
+            sweep(bottom + half)
             cr.stroke()
 
-        # Left = upload, right = download (as requested).
-        draw_half(self.up_frac, counterclockwise=True, color_a=c_up, color_b=c_up2)
-        draw_half(self.down_frac, counterclockwise=False, color_a=c_down, color_b=c_down2)
+        # Left = upload, right = download (as requested). Fill bottom -> top.
+        draw_half(self.up_frac, side="left", color_a=c_up, color_b=c_up2)
+        draw_half(self.down_frac, side="right", color_a=c_down, color_b=c_down2)
 
         # Divider
         cr.set_source_rgba(*hex_to_rgba(BG, 1.0))
@@ -226,12 +229,12 @@ class NetGauge(Gtk.DrawingArea):
         cr.line_to(cx, cy + radius + line_w / 2)
         cr.stroke()
 
-        # Center arrows
+        # Center arrows (colored to match each side's data)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
         cr.set_line_width(1.8)
-        cr.set_source_rgba(*hex_to_rgba(TEXT, 0.92))
 
-        # Up arrow (left)
+        # Up arrow (left = upload)
+        cr.set_source_rgba(*hex_to_rgba(c_up, 0.98))
         ax = cx - 7
         cr.move_to(ax, cy + 6.5)
         cr.line_to(ax, cy - 6.5)
@@ -241,7 +244,8 @@ class NetGauge(Gtk.DrawingArea):
         cr.line_to(ax + 3.2, cy - 2.5)
         cr.stroke()
 
-        # Down arrow (right)
+        # Down arrow (right = download)
+        cr.set_source_rgba(*hex_to_rgba(c_down, 0.98))
         ax = cx + 7
         cr.move_to(ax, cy - 6.5)
         cr.line_to(ax, cy + 6.5)
@@ -251,7 +255,7 @@ class NetGauge(Gtk.DrawingArea):
         cr.line_to(ax + 3.2, cy + 2.5)
         cr.stroke()
 
-        # Labels (text already carries the arrow; units come from sensors)
+        # Labels: numbers only (unit appended by panel once, at end of line)
         text_y = cy + radius + 24
         draw_center_text(cr, self.up_text, cx, text_y, width - 2, 9.8, c_up, 0.98, bold=True)
         draw_center_text(cr, self.down_text, cx, text_y + 12, width - 2, 9.8, c_down, 0.98, bold=True)

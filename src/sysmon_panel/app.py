@@ -36,7 +36,7 @@ def _install_css(screen) -> None:
 
     css = f"""
     window {{ background-color: transparent; }}
-    .clock {{ color: {MUTED}; font-size: 11px; font-weight: 700; }}
+    .clock {{ color: #ffffff; font-size: 13px; font-weight: 700; }}
     .handle {{ background-color: rgba(87,211,200,0.25); border-radius: 999px; }}
     """
     provider = Gtk.CssProvider()

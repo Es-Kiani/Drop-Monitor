@@ -91,7 +91,7 @@ X-GNOME-Autostart-enabled=true
 Drop-Monitor is a local popup panel: it opens **no network sockets and
 serves no port**, so there is nothing to configure there. The only
 network-related knob is the Network gauge itself, which reports download and
-upload rates on a fixed 0–100 MB/s scale (units are not drawn in the UI).
+upload rates on a fixed 0–100 MB/s scale (unit shown once at end of line).
 
 ## Roadmap: config file + settings UI
 

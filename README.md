@@ -110,10 +110,11 @@ Details:
 
 Notes:
 
-- **Fixed units, no unit text in UI.** Network and disk are always in `MB/s`
-  (two decimals, e.g. `12.40`), GPU and RAM are always in `GB` (GPU two
-  decimals, e.g. `0.02`; RAM `used/ceiling` one decimal, e.g. `19.4/32.0`).
-  The unit is not drawn in the panel; unit logic lives only in `sensors.py`.
+- **Fixed units, written once per line.** Network and disk are always `MB/s`
+  (two decimals, e.g. `12.40  MB/s`), GPU and RAM are always `GB` (GPU
+  `used/total  GB` two decimals, e.g. `0.02/6.00  GB`; RAM `used/ceiling  GB`
+  one decimal, e.g. `19.4/32.0  GB`). The unit appears once at the end of the
+  line (two spaces before it); unit logic lives only in `sensors.py`.
 - **Standard RAM ceiling.** The ceiling is the *real* total rounded up to the
   next power of two: a 32 GB kit that exposes ~31.4 GiB after firmware
   reservations still shows `32.0` ceiling (never an odd `31.x`), and the

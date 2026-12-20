@@ -57,7 +57,8 @@ def test_ram_label_uses_one_decimal_and_ceiling() -> None:
         total_bytes=int(31.4 * GIB),
         scale_bytes=32 * GIB,
     )
-    assert sample.label == "16.0/32.0"
+    # Unit shown once at end, two spaces before it.
+    assert sample.label == "16.0/32.0  GB"
 
 
 def test_cpu_label() -> None:
@@ -91,7 +92,7 @@ def test_sampler_memory_follows_the_real_machine() -> None:
     assert mem.scale_bytes & (mem.scale_bytes - 1) == 0
     expected = min(1.0, mem.used_bytes / max(1, mem.scale_bytes)) * 100.0
     assert mem.percent == pytest.approx(expected)
-    assert re.fullmatch(r"\d+\.\d/\d+\.\d", mem.label)
+    assert re.fullmatch(r"\d+\.\d/\d+\.\d  GB", mem.label)
 
 
 # ----- fixed gauge scales -------------------------------------------------
@@ -126,7 +127,8 @@ def test_sampler_disk_label_is_fixed_mb_s_numbers_only() -> None:
     sampler = SystemSampler()
     sampler.sample_disk(0.5)  # establish a baseline
     disk = sampler.sample_disk(0.5)
-    assert re.fullmatch(r"R \d+\.\d{2}  W \d+\.\d{2}", disk.label)
+    # Unit once at end, two spaces before it.
+    assert re.fullmatch(r"R \d+\.\d{2}  W \d+\.\d{2}  MB/s", disk.label)
 
 
 def test_disk_sample_label_field_is_prebuilt() -> None:
@@ -135,6 +137,6 @@ def test_disk_sample_label_field_is_prebuilt() -> None:
         read_bps=1 * MIB,
         write_bps=0,
         activity_frac=0.5,
-        label="R 1.00  W 0.00",
+        label="R 1.00  W 0.00  MB/s",
     )
-    assert sample.label == "R 1.00  W 0.00" 
+    assert sample.label == "R 1.00  W 0.00  MB/s" 

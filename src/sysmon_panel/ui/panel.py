@@ -193,13 +193,14 @@ class SysmonPanel(Gtk.Window):
         radius = 18
 
         # Left corners rounded. Right edge flush to the monitor, with small
-        # outward bulges for a droplet/adhesion feel.
+        # outward bulges for a droplet/adhesion feel (slightly more pronounced).
+        # Bulge stays inside the widget bounds (y margin is 8px).
         cr.new_sub_path()
         cr.move_to(x + radius, y)
-        cr.line_to(x + ww - 18, y)
-        cr.curve_to(x + ww - 8, y, x + ww - 2, y - 2, x + ww, y - 8)
-        cr.line_to(x + ww, y + hh + 8)
-        cr.curve_to(x + ww - 2, y + hh + 2, x + ww - 8, y + hh, x + ww - 18, y + hh)
+        cr.line_to(x + ww - 26, y)
+        cr.curve_to(x + ww - 10, y, x + ww - 1, y - 1, x + ww, y - 6)
+        cr.line_to(x + ww, y + hh + 6)
+        cr.curve_to(x + ww - 1, y + hh + 1, x + ww - 10, y + hh, x + ww - 26, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)
@@ -257,6 +258,11 @@ class SysmonPanel(Gtk.Window):
         self.target_x = off_x
         self.hover.reset(time.monotonic())
         self.move(off_x, self.y)
+        # Handle visible only while collapsed; starts collapsed/offscreen.
+        try:
+            self.handle_inner.set_visible(True)
+        except Exception:
+            pass
 
         self.log.info(
             f"init geom={geom} size={win_w}x{win_h} "
@@ -429,6 +435,11 @@ class SysmonPanel(Gtk.Window):
         target_x = int(target_x)
         if self.target_x == target_x and (self.animating or abs(self.current_x - target_x) < 2):
             return
+        # Handle is only the collapsed-state affordance; hide it when opening.
+        try:
+            self.handle_inner.set_visible(target_x != self.shown_x)
+        except Exception:
+            pass
         self.anim_from = self.current_x
         self.target_x = target_x
         self.anim_t0 = time.monotonic()
@@ -471,7 +482,7 @@ class SysmonPanel(Gtk.Window):
     def _refresh_stats(self) -> bool:
         """Sample all metrics and push them into the gauges."""
         self.clock.set_markup(
-            f"<span foreground='{MUTED}' font='10.5' weight='700'>"
+            f"<span foreground='#FFFFFF' font='13' weight='700'>"
             f"{time.strftime('%H:%M:%S')}</span>"
         )
 
@@ -487,11 +498,12 @@ class SysmonPanel(Gtk.Window):
         self.gpu.set_data(gpu.percent / 100.0 if gpu.available else 0.0, gpu.label)
 
         net, disk = self.sampler.sample_network_and_disk()
+        # Unit once per line, two spaces before it. Arrows drawn in-circle.
         self.net.set_data(
             net.down_frac,
             net.up_frac,
-            f"↓ {net.down_rate}",
-            f"↑ {net.up_rate}",
+            f"{net.down_rate}  MB/s",
+            f"{net.up_rate}  MB/s",
         )
         self.disk.set_data(disk.activity_frac, disk.label)
         return True

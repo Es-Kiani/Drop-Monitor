@@ -113,8 +113,9 @@ GLib.timeout_add(850 ms)
 GPU resolution order: `nvidia-smi` → AMD sysfs (`gpu_busy_percent`) → unavailable
 (`N/A`). Network and disk rates are computed from counter deltas and mapped to
 fixed gauge scales (net 0–100 MB/s, disk 0–200 MB/s). Units are fixed in
-`sensors.py` (MB/s for rates, GB for memory) and not rendered in the UI; RAM
-ceiling is the real total rounded up to a power of two.
+`sensors.py` (MB/s for rates, GB for memory) and rendered once at the end of
+each line (two spaces before the unit); RAM ceiling is the real total rounded
+up to a power of two.
 
 ## 5) Threading and timing model
 

@@ -68,7 +68,7 @@ never decide on their own. See [CONFIG](./CONFIG.md) for the related knobs.
 | Network | Split gauge: ↓/↑ rates (numbers only) | `psutil` network counters, fixed 0–100 MB/s scale |
 | Disk | Read/write rates (numbers only) and an activity gauge | `psutil` disk I/O counters, fixed 0–200 MB/s scale |
 
-Units are fixed in code (net/disk `MB/s`, RAM/GPU `GB`) and **not drawn** in the UI.
+Units are fixed in code (net/disk `MB/s`, RAM/GPU `GB`) and shown **once at the end of each line** (two spaces before the unit).
 RAM ceiling is the real total rounded up to a power of two (e.g. 31.4 GiB visible -> 32.0).
 
 Sampling happens every **850 ms** (`SYSMON_STATS_INTERVAL_MS`); values are

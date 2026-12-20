@@ -6,12 +6,16 @@ small immutable dataclass, so the UI never has to know where a number came
 from — or what unit it is in. **Every display string is built here**, which
 keeps units consistent across the panel:
 
-* network / disk rates -> fixed ``MB/s`` with two decimals (``12.40 MB/s``);
-* GPU memory           -> fixed ``GB`` with two decimals (``0.02 GB``);
-* RAM                  -> ``used/ceiling`` in ``GB``, where the ceiling is the
-  real total rounded up to the next power of two (a 32 GB kit reports ~31.4
-  GiB after firmware reservations, but the ceiling stays the standard
-  ``32.0 GB`` and follows the machine after an upgrade or downgrade).
+* network / disk rates -> fixed ``MB/s`` with two decimals (``12.40  MB/s``);
+* GPU memory           -> fixed ``GB`` with two decimals (``0.02/6.00  GB``);
+* RAM                  -> ``used/ceiling`` in ``GB`` (``19.4/32.0  GB``),
+  where the ceiling is the real total rounded up to the next power of two
+  (a 32 GB kit reports ~31.4 GiB after firmware reservations, but the ceiling
+  stays the standard ``32.0 GB`` and follows the machine after an upgrade or
+  downgrade).
+
+Unit is written once at the end of each line (two spaces before it). UI never
+builds units.
 
 Rate-based metrics (network, disk) are computed from counter deltas over the
 elapsed time between samples. Their gauges use **fixed scales** (not adaptive
@@ -118,13 +122,10 @@ class MemorySample:
 
     @property
     def label(self) -> str:
-        """``used/ceiling`` in GB with one decimal, e.g. ``12.0/32.0``.
-
-        Unit fixed to GB and not rendered in UI.
-        """
+        """``used/ceiling`` in GB with one decimal; unit once at end."""
         return (
             f"{self.used_bytes / _BYTES_PER_GB:.1f}/"
-            f"{self.scale_bytes / _BYTES_PER_GB:.1f}"
+            f"{self.scale_bytes / _BYTES_PER_GB:.1f}  GB"
         )
 
 
@@ -280,7 +281,7 @@ class SystemSampler:
         return GpuSample(
             available=True,
             percent=util,
-            label=f"{format_gb(used)}/{format_gb(total)}",
+            label=f"{format_gb(used)}/{format_gb(total)}  GB",
         )
 
     @staticmethod
@@ -300,7 +301,7 @@ class SystemSampler:
                         used = int(fh.read().strip())
                     with open(total_path, "r", encoding="utf-8") as fh:
                         total = int(fh.read().strip())
-                    label = f"{format_gb(used)}/{format_gb(total)}"
+                    label = f"{format_gb(used)}/{format_gb(total)}  GB"
                 else:
                     label = "active"
                 return GpuSample(available=True, percent=util, label=label)
@@ -330,7 +331,7 @@ class SystemSampler:
         throughput_frac = _clamp01(current / DISK_SATURATION_BPS)
         activity = busy_frac if busy_ms > 0 else throughput_frac
 
-        label = f"R {format_mbps(read_bps)}  W {format_mbps(write_bps)}"
+        label = f"R {format_mbps(read_bps)}  W {format_mbps(write_bps)}  MB/s"
         return DiskSample(
             read_bps=read_bps,
             write_bps=write_bps,
