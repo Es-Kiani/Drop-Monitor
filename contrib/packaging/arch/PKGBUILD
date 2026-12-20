@@ -1,0 +1,30 @@
+# Maintainer: Drop-Monitor contributors <https://github.com/Es-Kiani/Drop-Monitor>
+pkgname=drop-monitor
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Minimal edge-docked system resource popup panel (CPU/RAM/GPU/net/disk)"
+arch=('any')
+url="https://github.com/Es-Kiani/Drop-Monitor"
+license=('MIT')
+depends=('python' 'python-gobject' 'python-psutil' 'gtk3' 'libx11')
+optdepends=(
+  'nvidia-smi: NVIDIA GPU usage statistics'
+)
+makedepends=('git' 'python-build' 'python-installer' 'python-wheel')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+
+  install -Dm644 contrib/desktop/drop-monitor.desktop \
+    "$pkgdir/usr/share/applications/drop-monitor.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

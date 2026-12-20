@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Drop-Monitor
+GenericName=System Monitor
+Comment=Start the Drop-Monitor edge panel when you log in
+Exec="@PROJECT_ROOT@/scripts/run.sh"
+TryExec=python3
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel
+X-KDE-StartupNotify=false

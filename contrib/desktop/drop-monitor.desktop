@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Drop-Monitor
+GenericName=System Monitor
+Comment=Minimal edge-docked popup panel showing CPU, RAM, GPU, network and disk usage
+Exec="@PROJECT_ROOT@/scripts/run.sh"
+TryExec=python3
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=system;monitor;cpu;ram;memory;gpu;network;disk;performance;overlay;
+StartupNotify=false
+X-GNOME-UsesNotifications=false
