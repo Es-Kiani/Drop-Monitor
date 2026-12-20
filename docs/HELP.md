@@ -1,43 +1,64 @@
 # Help
 
-Quick help for Drop-Monitor.
+Quick reference for **Drop-Monitor** — a minimal, edge-docked system resource popup
+panel for Linux desktops (CPU, RAM, GPU, Network, Disk).
 
-## Quick start
+> **Status:** alpha, still in development, **not** yet ready for public release.
+> License: MIT. Nothing is installed on your system by default — you run it from the
+> source tree (dev-only run).
+
+## Quickest start
+
+**1. Dependencies (Debian/Ubuntu):**
+
+```bash
+sudo apt update
+sudo apt install python3 python3-gi python3-psutil python3-gi-cairo gir1.2-gtk-3.0 libx11-6
+```
+
+Other distros: see [INSTALL](./INSTALL.md).
+
+**2. Clone and run:**
 
 ```bash
 git clone https://github.com/Es-Kiani/Drop-Monitor.git
 cd Drop-Monitor
-sudo apt install python3 python3-gi python3-psutil gir1.2-gtk-3.0   # Debian/Ubuntu example
 PYTHONPATH=src python3 -m sysmon_panel
+```
+
+**3. Sanity check** (prints `ok` when everything is present):
+
+```bash
+python3 -c "import gi, psutil, cairo; print('ok')"
 ```
 
 ## How it behaves
 
-- Hidden on the right edge (thin handle visible)
-- Hover to reveal
-- Stays open while mouse is on the panel
-- Hides 0.8s after mouse leaves
+- Hidden by default — only a thin handle on the **right** screen edge is visible.
+- Hover the handle or the panel to open it.
+- While the mouse is over the panel it stays open indefinitely.
+- After the mouse leaves, it closes after **0.8 s** — moving or not.
 
 ## Common commands
 
-Run:
-```bash
-PYTHONPATH=src python3 -m sysmon_panel
-```
+| Action  | Command |
+|---|---|
+| Run     | `PYTHONPATH=src python3 -m sysmon_panel` |
+| Run (`make`) | `make run` |
+| Debug   | `./scripts/dev.sh` (debug on + log tail; `--no-tail` to skip) |
+| Debug (manual) | `SYSMON_DEBUG=1 PYTHONPATH=src python3 -m sysmon_panel` then `tail -n 120 /tmp/drop-monitor-debug.log` |
+| Stop    | `pkill -f "python3 -m sysmon_panel"` (or Ctrl+C in the running terminal) |
+| Test    | `python3 -m pytest` (26 tests) |
+| Lint    | `make lint` (needs `pip install ruff`) |
+| Types   | `make typecheck` (needs `pip install pyright`) |
 
-Debug:
-```bash
-SYSMON_DEBUG=1 PYTHONPATH=src python3 -m sysmon_panel
-```
-
-Stop:
-```bash
-pkill -f "python3 -m sysmon_panel"
-```
+After an editable install you can simply run `drop-monitor`;
+`make dev` is the same as `./scripts/dev.sh`.
 
 ## More docs
 
 - [Install guide](./INSTALL.md)
 - [Usage guide](./USAGE.md)
 - [Troubleshooting](./TROUBLESHOOTING.md)
+- [Architecture](./ARCHITECTURE.md)
 - [راهنمای فارسی](./HELP_FA.md)
