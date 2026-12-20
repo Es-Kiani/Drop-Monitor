@@ -63,10 +63,13 @@ never decide on their own. See [CONFIG](./CONFIG.md) for the related knobs.
 |---|---|---|
 | Clock | Current time, `HH:MM:SS` | System clock |
 | CPU | Usage % and core count | `psutil` |
-| RAM | Usage % and used/total | `psutil` |
-| GPU | Usage % and VRAM used/total | `nvidia-smi` first, then AMD sysfs fallback; otherwise `N/A` |
-| Network | Split gauge: ↓ download and ↑ upload rates | `psutil` network counters, adaptive scale |
-| Disk | Read/write rates and an activity gauge | `psutil` disk I/O counters |
+| RAM | Usage % and used/standard ceiling (numbers only) | `psutil` |
+| GPU | Usage % and VRAM used/total (numbers only), or `N/A` | `nvidia-smi` first, then AMD sysfs fallback |
+| Network | Split gauge: ↓/↑ rates (numbers only) | `psutil` network counters, fixed 0–100 MB/s scale |
+| Disk | Read/write rates (numbers only) and an activity gauge | `psutil` disk I/O counters, fixed 0–200 MB/s scale |
+
+Units are fixed in code (net/disk `MB/s`, RAM/GPU `GB`) and **not drawn** in the UI.
+RAM ceiling is the real total rounded up to a power of two (e.g. 31.4 GiB visible -> 32.0).
 
 Sampling happens every **850 ms** (`SYSMON_STATS_INTERVAL_MS`); values are
 smoothed for display.

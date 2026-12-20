@@ -28,7 +28,7 @@ pip install -e ".[dev]"
 Check that everything is healthy:
 
 ```bash
-make test        # 26 unit tests, no display required
+make test        # 47 unit tests, no display required
 make lint        # ruff
 make typecheck   # pyright
 ./scripts/run.sh # the panel itself

@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Developer workflow** — `Makefile` (`run`, `dev`, `test`, `lint`,
   `typecheck`, `install`, `uninstall`, `dist`, `clean`), `scripts/run.sh`,
   `scripts/dev.sh` (debug run + log tail).
-- **Test suite** — 26 unit tests in `tests/` covering the hover contract,
+- **Test suite** — 47 unit tests in `tests/` covering the hover contract,
   configuration parsing, formatting and platform helpers. All run without a
   display; `pythonpath = ["src"]` is configured in `pyproject.toml`.
 - **Documentation** — rewritten `README.md` and a Persian `README_FA.md`,
@@ -86,7 +86,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial GTK3 edge-docked panel: right-edge handle, hover reveal, 0.8 s
   hide grace, droplet slide animation.
-- Gauges for CPU, RAM, GPU, network (split ↓/↑) and disk with adaptive scales.
+- Gauges for CPU, RAM, GPU, network (split ↓/↑) and disk.
+- Fixed units with no unit text in UI (net/disk MB/s, RAM/GPU GB); RAM ceiling
+  rounded up to power-of-two standard size; fixed net/disk gauge scales.
+- Network gauge fill changed to gauge-style arc (round cap) instead of flat
+  liquid surface.
+- Debug logger hardened (O_NOFOLLOW, private 0600, refuse to truncate foreign
+  files, fail-soft).
 - `HH:MM:SS` clock, fixed dark visual baseline.
 - Modular layout under `src/sysmon_panel/` with `pyproject.toml` and the
   `drop-monitor` console script.

@@ -48,7 +48,7 @@ python3 -c "import gi, psutil, cairo; print('ok')"
 | Debug   | `./scripts/dev.sh` (debug on + log tail; `--no-tail` to skip) |
 | Debug (manual) | `SYSMON_DEBUG=1 PYTHONPATH=src python3 -m sysmon_panel` then `tail -n 120 /tmp/drop-monitor-debug.log` |
 | Stop    | `pkill -f "python3 -m sysmon_panel"` (or Ctrl+C in the running terminal) |
-| Test    | `python3 -m pytest` (26 tests) |
+| Test    | `python3 -m pytest` (47 tests) |
 | Lint    | `make lint` (needs `pip install ruff`) |
 | Types   | `make typecheck` (needs `pip install pyright`) |
 

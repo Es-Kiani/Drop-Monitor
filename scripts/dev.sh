@@ -16,7 +16,11 @@ export SYSMON_DEBUG_LOG="$DEBUG_LOG"
 
 # Stop any previous instance so the log describes exactly one run.
 pkill -f "python3 -m sysmon_panel" 2>/dev/null || true
-rm -f "$DEBUG_LOG"
+# Only remove a regular file, and pass `--` so a weird path can never be
+# parsed as an option (or expand into multiple operands).
+if [[ -n "${DEBUG_LOG:-}" && -f "$DEBUG_LOG" ]]; then
+  rm -f -- "$DEBUG_LOG"
+fi
 
 echo "Debug log: $DEBUG_LOG"
 

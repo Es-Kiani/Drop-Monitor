@@ -53,7 +53,7 @@ Drop-Monitor/
 │       ├── pointer.py            # `PointerQuery` → `PointerPosition` (Xlib first, GDK fallback)
 │       ├── gauges.py             # `CircleGauge` / `NetGauge` Cairo widgets
 │       └── cairo_utils.py        # `hex_to_rgba()`, `draw_center_text()`, `draw_icon()`
-└── tests/                        # pytest suite (26 tests)
+└── tests/                        # pytest suite (47 tests)
     ├── test_hover.py             #   hover state machine + trust rules
     ├── test_config.py            #   defaults and env overrides
     └── test_platform.py          #   backend/session detection helpers
@@ -111,8 +111,10 @@ GLib.timeout_add(850 ms)
 ```
 
 GPU resolution order: `nvidia-smi` → AMD sysfs (`gpu_busy_percent`) → unavailable
-(`N/A`). Network and disk rates are computed from counter deltas with an adaptive
-peak scale.
+(`N/A`). Network and disk rates are computed from counter deltas and mapped to
+fixed gauge scales (net 0–100 MB/s, disk 0–200 MB/s). Units are fixed in
+`sensors.py` (MB/s for rates, GB for memory) and not rendered in the UI; RAM
+ceiling is the real total rounded up to a power of two.
 
 ## 5) Threading and timing model
 
@@ -197,7 +199,7 @@ positioning.
 ## 9) Testing strategy
 
 ```bash
-python3 -m pytest          # 26 tests in tests/
+python3 -m pytest          # 47 tests in tests/
 make lint                   # ruff  (pip install ruff)
 make typecheck              # pyright (pip install pyright)
 ```

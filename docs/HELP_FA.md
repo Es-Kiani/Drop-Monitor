@@ -48,7 +48,7 @@ python3 -c "import gi, psutil, cairo; print('ok')"
 | دیباگ | `./scripts/dev.sh` (دیباگ روشن + نمایش لاگ؛ با `--no-tail` بدون نمایش) |
 | دیباگ دستی | `SYSMON_DEBUG=1 PYTHONPATH=src python3 -m sysmon_panel` سپس `tail -n 120 /tmp/drop-monitor-debug.log` |
 | توقف | `pkill -f "python3 -m sysmon_panel"` یا Ctrl+C در همان ترمینال |
-| تست | `python3 -m pytest` (۲۶ تست) |
+| تست | `python3 -m pytest` (۴۷ تست) |
 | بررسی کد | `make lint` (نیاز به `pip install ruff`) |
 
 بعد از نصب editable هم می‌توانید `drop-monitor` را اجرا کنید.
