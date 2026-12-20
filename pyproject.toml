@@ -55,3 +55,8 @@ ignore = ["E501"]
 pythonVersion = "3.10"
 typeCheckingMode = "basic"
 reportMissingModuleSource = "none"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

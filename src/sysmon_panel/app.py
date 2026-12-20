@@ -1,24 +1,29 @@
 """Application entrypoint.
 
-Important: GTK backend selection must happen before importing GTK.
+Important: the GTK backend must be chosen *before* GTK is imported, which is
+why backend configuration is the very first thing :func:`main` does.
 """
 
 from __future__ import annotations
 
-import os
 import signal
 import sys
 
-
-def _configure_backend(backend: str) -> None:
-    # X11/XWayland gives reliable window positioning for an edge-docked panel.
-    # Native Wayland does not allow client-side absolute positioning.
-    if "GDK_BACKEND" not in os.environ:
-        os.environ["GDK_BACKEND"] = backend
+from .config import Config
+from .platform_compat import (
+    configure_gdk_backend,
+    has_display,
+    host_os,
+    session_type,
+)
 
 
 def _install_css(screen) -> None:
-    """Install minimal CSS for handle/clock (panel body is custom-drawn)."""
+    """Install the minimal CSS used by the handle and clock.
+
+    The panel body itself is custom-drawn with Cairo; only these two small
+    widgets need style-provider CSS.
+    """
     if screen is None:
         return
 
@@ -43,12 +48,32 @@ def _install_css(screen) -> None:
     )
 
 
-def main() -> None:
-    """Run the sysmon panel."""
-    from .config import Config
+def _report_missing_display() -> None:
+    """Print an actionable error when no graphical session is reachable."""
+    print("No GUI display available. Run inside a graphical session.", file=sys.stderr)
+    if not has_display():
+        print(
+            "No DISPLAY/WAYLAND_DISPLAY variable was found in this "
+            f"environment (detected OS: {host_os()}).",
+            file=sys.stderr,
+        )
+    if session_type() == "wayland":
+        print(
+            "Native Wayland does not allow client-side window positioning, "
+            "so Drop-Monitor defaults to XWayland (GDK_BACKEND=x11). "
+            "Make sure XWayland is available.",
+            file=sys.stderr,
+        )
+    print(
+        "See docs/TROUBLESHOOTING.md for per-distro instructions.",
+        file=sys.stderr,
+    )
 
-    cfg = Config()
-    _configure_backend(cfg.gdk_backend)
+
+def main() -> None:
+    """Bootstrap configuration, GTK and the panel window, then run the main loop."""
+    cfg = Config.from_env()
+    configure_gdk_backend(cfg.gdk_backend)
 
     import gi
 
@@ -65,14 +90,11 @@ def main() -> None:
 
     ok, _argv = Gtk.init_check(sys.argv)
     if not ok:
-        print("No GUI display available. Run inside a graphical session.", file=sys.stderr)
-        print(
-            "On Wayland sessions, XWayland is required (default: GDK_BACKEND=x11).",
-            file=sys.stderr,
-        )
+        _report_missing_display()
         raise SystemExit(1)
 
-    # Allow Ctrl+C to exit cleanly.
+    # Allow Ctrl+C to exit cleanly instead of raising KeyboardInterrupt
+    # inside the GLib main loop.
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
     sampler = SystemSampler()
@@ -86,3 +108,7 @@ def main() -> None:
     _install_css(screen)
     GLib.idle_add(window.position_initial)
     Gtk.main()
+
+
+if __name__ == "__main__":  # pragma: no cover - convenience entry
+    main()
