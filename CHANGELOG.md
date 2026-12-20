@@ -51,7 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pointer acquisition extracted** into `src/sysmon_panel/ui/pointer.py`.
   `PointerQuery` keeps one long-lived X display connection, tries
   `libX11.so.6` / `libX11.so` / `libX11.dylib` (never on Windows), and reports
-  an explicit `trusted` flag with every reading.
+  an explicit `trusted` flag with every reading. `PointerPosition.trusted` is
+  derived from `source`, so exactly one place decides which backend is
+  authoritative.
 - **`ui/panel.py` slimmed** to window composition, positioning, the slide
   animation and the wiring between pointer samples and the hover controller.
   GTK `enter`/`leave`/`motion` handlers now only trigger an immediate poll —

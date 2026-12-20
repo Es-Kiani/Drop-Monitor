@@ -33,9 +33,9 @@ Design notes
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 import time
-from typing import Callable
 
 from ..config import Config
 

@@ -19,7 +19,6 @@ Callers must treat untrusted coordinates as a hint only; see
 from __future__ import annotations
 
 import os
-import platform
 from ctypes import CDLL, POINTER, byref, c_char_p, c_int, c_uint, c_ulong, c_void_p
 from dataclasses import dataclass
 
@@ -27,6 +26,8 @@ import gi
 
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk  # noqa: E402
+
+from ..platform_compat import supports_x11
 
 # Candidate Xlib sonames, most specific first. macOS/XQuartz uses a dylib;
 # the failure is caught and reported as "no X11" by the caller.
@@ -51,12 +52,20 @@ class PointerPosition:
     x: int | None
     y: int | None
     source: str
-    trusted: bool
 
     @property
     def known(self) -> bool:
         """True when both coordinates are available."""
         return self.x is not None and self.y is not None
+
+    @property
+    def trusted(self) -> bool:
+        """True when the coordinates are known to be fresh.
+
+        Derived from ``source`` so there is exactly one place deciding which
+        backend is authoritative.
+        """
+        return source_is_trusted(self.source)
 
 
 class PointerQuery:
@@ -71,8 +80,8 @@ class PointerQuery:
         self._x11 = None
         self._display = None
         self._root = None
-        # Never attempt to load Xlib on Windows.
-        self._x11_enabled = platform.system() != "Windows"
+        # Never attempt to load Xlib on platforms without it (e.g. Windows).
+        self._x11_enabled = supports_x11()
 
     # ----- public API -------------------------------------------------
 
@@ -214,12 +223,7 @@ class PointerQuery:
                 byref(mask),
             )
             if ok:
-                return PointerPosition(
-                    x=int(root_x.value),
-                    y=int(root_y.value),
-                    source="x11",
-                    trusted=True,
-                )
+                return PointerPosition(int(root_x.value), int(root_y.value), "x11")
         except Exception:
             # The connection broke; drop it so the next poll re-opens it.
             self.close()
@@ -232,19 +236,19 @@ class PointerQuery:
         try:
             display = Gdk.Display.get_default()
             if display is None:
-                return PointerPosition(None, None, "none", False)
+                return PointerPosition(None, None, "none")
             seat = display.get_default_seat()
             if seat is None:
-                return PointerPosition(None, None, "none", False)
+                return PointerPosition(None, None, "none")
             device = seat.get_pointer()
             if device is None:
-                return PointerPosition(None, None, "none", False)
+                return PointerPosition(None, None, "none")
             _screen, x, y = device.get_position()
-            return PointerPosition(int(x), int(y), "gdk", False)
+            return PointerPosition(int(x), int(y), "gdk")
         except Exception:
-            return PointerPosition(None, None, "none", False)
+            return PointerPosition(None, None, "none")
 
 
-def is_trusted_source(source: str) -> bool:
+def source_is_trusted(source: str) -> bool:
     """True when coordinates from ``source`` may be treated as authoritative."""
     return source in _TRUSTED_SOURCES

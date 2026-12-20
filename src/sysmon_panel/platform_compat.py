@@ -40,11 +40,6 @@ def is_linux() -> bool:
     return host_os() == "linux"
 
 
-def is_windows() -> bool:
-    """True on Windows."""
-    return host_os() == "windows"
-
-
 def supports_x11() -> bool:
     """True when attempting to load Xlib is worthwhile.
 

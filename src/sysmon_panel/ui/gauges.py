@@ -17,7 +17,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk  # noqa: E402
 
 from ..config import Config
-from ..theme import BG, COLORS, MUTED, NET_UP, TEXT, TRACK
+from ..theme import BG, COLORS, NET_UP, TEXT, TRACK
 from .cairo_utils import draw_center_text, draw_icon, hex_to_rgba
 
 

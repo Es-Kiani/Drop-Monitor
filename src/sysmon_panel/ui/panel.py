@@ -63,7 +63,6 @@ class SysmonPanel(Gtk.Window):
         self.anim_t0 = 0.0
         self.anim_dur = config.hide_duration_s
         self.animating = False
-        self._gauge_tick = 0
 
         self._configure_window()
         self._build_ui()
