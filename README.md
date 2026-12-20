@@ -73,7 +73,7 @@ daemon, no tray icon.
   trap the panel open or shut it early.
 - **Lightweight stack** — Python + GTK3 + Cairo + `psutil`. No Qt, no Electron,
   no background service.
-- **Testable core** — the hover policy is pure logic with 26 unit tests that
+- **Testable core** — the hover policy is pure logic with 47 unit tests that
   run without a display.
 - **Cross-distro installer** — Debian, Fedora, Arch, openSUSE and Alpine from
   a single script, plus packaging recipes.
@@ -103,19 +103,30 @@ Details:
 | Gauge | Shows | Source |
 |---|---|---|
 | **CPU** | Usage % + logical core count | `psutil.cpu_percent()` / `cpu_count()` |
-| **RAM** | Usage % + `used/total` | `psutil.virtual_memory()` |
+| **RAM** | Usage % + `used/standard ceiling` | `psutil.virtual_memory()` |
 | **GPU** | Usage % + `used/total` VRAM, or `N/A` | `nvidia-smi`, then AMD sysfs |
-| **Network** | `↓` download and `↑` upload rates (split gauge) | `psutil.net_io_counters()` delta |
-| **Disk** | `R`/`W` rates + activity level | `psutil.disk_io_counters()` delta |
+| **Network** | `↓`/`↑` rates (split gauge) | `psutil.net_io_counters()` delta, 0–100 MB/s scale |
+| **Disk** | `R`/`W` rates + activity | `psutil.disk_io_counters()` delta, 0–200 MB/s scale |
 
 Notes:
 
+- **Fixed units, no unit text in UI.** Network and disk are always in `MB/s`
+  (two decimals, e.g. `12.40`), GPU and RAM are always in `GB` (GPU two
+  decimals, e.g. `0.02`; RAM `used/ceiling` one decimal, e.g. `19.4/32.0`).
+  The unit is not drawn in the panel; unit logic lives only in `sensors.py`.
+- **Standard RAM ceiling.** The ceiling is the *real* total rounded up to the
+  next power of two: a 32 GB kit that exposes ~31.4 GiB after firmware
+  reservations still shows `32.0` ceiling (never an odd `31.x`), and the
+  ceiling follows the machine by itself after an upgrade or downgrade —
+  nothing is hard-coded.
+- **Fixed gauge scales.** Network fills 0–100 MB/s and disk 0–200 MB/s, so a
+  given number always maps to the same arc.
 - **GPU**: NVIDIA is read through `nvidia-smi`; AMD falls back to
   `/sys/class/drm/card*/device/gpu_busy_percent` (+ VRAM when exposed). If
   neither works the gauge shows `N/A` and the panel keeps running.
-- **Network / Disk** gauges use an *adaptive scale*: the peak rises instantly
-  to a new maximum and decays slowly, so the bar stays readable whether the
-  machine is idle or saturated.
+- **Gauge-style fill.** Every arc — including the split network gauge —
+  grows from 12 o'clock toward 6 o'clock with a round cap, so values read as
+  a gauge filling a circular tube.
 
 ## 🧩 Requirements
 
@@ -385,7 +396,7 @@ Details: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 make help          # list all targets
 make run           # start the panel
 make dev           # start with debug logging + log tail
-make test          # run the unit tests (26, no display needed)
+make test          # run the unit tests (47, no display needed)
 make lint          # ruff          (pip install ruff)
 make typecheck     # pyright       (pip install pyright)
 make dist          # build sdist + wheel

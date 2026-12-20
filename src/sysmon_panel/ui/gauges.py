@@ -131,9 +131,9 @@ class NetGauge(Gtk.DrawingArea):
         self.up_frac = 0.0
         self.down_target = 0.0
         self.up_target = 0.0
-        # Units come from the sampler; only the arrow glyphs belong to the UI.
-        self.down_text = "↓ 0.00 MB/s"
-        self.up_text = "↑ 0.00 MB/s"
+        # Numbers come from the sampler (fixed MB/s). UI shows no unit.
+        self.down_text = "↓ 0.00"
+        self.up_text = "↑ 0.00"
 
         self.set_size_request(128, 124)
         self.set_halign(Gtk.Align.CENTER)

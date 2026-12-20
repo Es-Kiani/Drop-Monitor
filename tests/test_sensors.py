@@ -37,17 +37,17 @@ GIB = 1024**3
 
 
 def test_network_rate_unit_is_fixed_mb_s() -> None:
-    assert format_mbps(0) == "0.00 MB/s"
-    assert format_mbps(1 * MIB) == "1.00 MB/s"
-    assert format_mbps(12.4 * MIB) == "12.40 MB/s"
-    assert format_mbps(-5) == "0.00 MB/s"  # never renders a negative rate
+    assert format_mbps(0) == "0.00"
+    assert format_mbps(1 * MIB) == "1.00"
+    assert format_mbps(12.4 * MIB) == "12.40"
+    assert format_mbps(-5) == "0.00"  # never renders a negative rate
 
 
 def test_gpu_unit_is_fixed_gb_two_decimals() -> None:
     # User contract: 20 MB of VRAM must read as 0.02 GB.
-    assert format_gb(20 * MIB) == "0.02 GB"
-    assert format_gb(0) == "0.00 GB"
-    assert format_gb(8 * GIB) == "8.00 GB"
+    assert format_gb(20 * MIB) == "0.02"
+    assert format_gb(0) == "0.00"
+    assert format_gb(8 * GIB) == "8.00"
 
 
 def test_ram_label_uses_one_decimal_and_ceiling() -> None:
@@ -57,7 +57,7 @@ def test_ram_label_uses_one_decimal_and_ceiling() -> None:
         total_bytes=int(31.4 * GIB),
         scale_bytes=32 * GIB,
     )
-    assert sample.label == "16.0/32.0 GB"
+    assert sample.label == "16.0/32.0"
 
 
 def test_cpu_label() -> None:
@@ -91,7 +91,7 @@ def test_sampler_memory_follows_the_real_machine() -> None:
     assert mem.scale_bytes & (mem.scale_bytes - 1) == 0
     expected = min(1.0, mem.used_bytes / max(1, mem.scale_bytes)) * 100.0
     assert mem.percent == pytest.approx(expected)
-    assert re.fullmatch(r"\d+\.\d/\d+\.\d GB", mem.label)
+    assert re.fullmatch(r"\d+\.\d/\d+\.\d", mem.label)
 
 
 # ----- fixed gauge scales -------------------------------------------------
@@ -109,8 +109,8 @@ def test_network_sample_rate_strings_and_fracs() -> None:
         down_frac=0.124,
         up_frac=0.005,
     )
-    assert sample.down_rate == "12.40 MB/s"
-    assert sample.up_rate == "0.50 MB/s"
+    assert sample.down_rate == "12.40"
+    assert sample.up_rate == "0.50"
 
 
 def test_sampler_network_frac_uses_fixed_scale() -> None:
@@ -122,11 +122,11 @@ def test_sampler_network_frac_uses_fixed_scale() -> None:
     assert 0.0 <= disk.activity_frac <= 1.0
 
 
-def test_sampler_disk_label_is_fixed_mb_s() -> None:
+def test_sampler_disk_label_is_fixed_mb_s_numbers_only() -> None:
     sampler = SystemSampler()
     sampler.sample_disk(0.5)  # establish a baseline
     disk = sampler.sample_disk(0.5)
-    assert re.fullmatch(r"R \d+\.\d{2} MB/s  W \d+\.\d{2} MB/s", disk.label)
+    assert re.fullmatch(r"R \d+\.\d{2}  W \d+\.\d{2}", disk.label)
 
 
 def test_disk_sample_label_field_is_prebuilt() -> None:
@@ -135,6 +135,6 @@ def test_disk_sample_label_field_is_prebuilt() -> None:
         read_bps=1 * MIB,
         write_bps=0,
         activity_frac=0.5,
-        label="R 1.00 MB/s  W 0.00 MB/s",
+        label="R 1.00  W 0.00",
     )
-    assert "MB/s" in sample.label
+    assert sample.label == "R 1.00  W 0.00" 

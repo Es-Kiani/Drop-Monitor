@@ -55,16 +55,19 @@ def _clamp01(value: float) -> float:
 
 
 def format_mbps(bytes_per_sec: float) -> str:
-    """Format a byte rate as a fixed ``MB/s`` string, e.g. ``12.40 MB/s``."""
-    return f"{max(0.0, bytes_per_sec) / _BYTES_PER_MB:.2f} MB/s"
+    """Format a byte rate as a fixed MB/s number (unit not shown in UI).
+
+    Example: 12.4 MiB/s -> ``12.40``.
+    """
+    return f"{max(0.0, bytes_per_sec) / _BYTES_PER_MB:.2f}"
 
 
 def format_gb(num_bytes: float) -> str:
-    """Format a byte count as a fixed ``GB`` string with two decimals.
+    """Format a byte count as a fixed GB number with two decimals.
 
-    Used for GPU memory, where 20 MB must read as ``0.02 GB``.
+    Used for GPU memory, where 20 MB must read as ``0.02``.
     """
-    return f"{max(0.0, num_bytes) / _BYTES_PER_GB:.2f} GB"
+    return f"{max(0.0, num_bytes) / _BYTES_PER_GB:.2f}"
 
 
 def ram_scale_bytes(total_bytes: int) -> int:
@@ -115,14 +118,13 @@ class MemorySample:
 
     @property
     def label(self) -> str:
-        """``used/ceiling`` in GB with one decimal, e.g. ``12.0/32.0 GB``.
+        """``used/ceiling`` in GB with one decimal, e.g. ``12.0/32.0``.
 
-        The unit appears once, at the end, exactly like the original
-        ``used/total`` rendering.
+        Unit fixed to GB and not rendered in UI.
         """
         return (
             f"{self.used_bytes / _BYTES_PER_GB:.1f}/"
-            f"{self.scale_bytes / _BYTES_PER_GB:.1f} GB"
+            f"{self.scale_bytes / _BYTES_PER_GB:.1f}"
         )
 
 
