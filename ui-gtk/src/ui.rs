@@ -148,7 +148,7 @@ impl UiState {
 
     fn draw(&self, cr:&gtk4::cairo::Context, w:f64, h:f64) {
         // background
-        let x=20.0; let y=10.0; let ww=w-x; let hh=h-20.0; let r=18.0;
+        let x=20.0; let y=42.0; let ww=w-x; let hh=h-84.0; let r=18.0;
         // handle strip (visible only when collapsed)
         if !self.open {
             cr.set_source_rgba(0.34,0.83,0.78,0.25);
@@ -163,11 +163,11 @@ impl UiState {
         }
         cr.new_sub_path();
         cr.move_to(x+r,y);
-        cr.line_to(x+ww-74.0,y);
-        // right edge flush to monitor; large stretched droplet lip.
-        cr.curve_to(x+ww-16.0,y, x+ww,y-10.0, x+ww,y-30.0);
-        cr.line_to(x+ww,y+hh+30.0);
-        cr.curve_to(x+ww,y+hh+10.0, x+ww-16.0,y+hh, x+ww-74.0,y+hh);
+        cr.line_to(x+ww-86.0,y);
+        // right edge flush to monitor; extra stretched droplet lip.
+        cr.curve_to(x+ww-18.0,y, x+ww,y-14.0, x+ww,y-38.0);
+        cr.line_to(x+ww,y+hh+38.0);
+        cr.curve_to(x+ww,y+hh+14.0, x+ww-18.0,y+hh, x+ww-86.0,y+hh);
         cr.line_to(x+r,y+hh);
         cr.arc(x+r,y+hh-r,r,90f64.to_radians(),180f64.to_radians());
         cr.line_to(x,y+r);

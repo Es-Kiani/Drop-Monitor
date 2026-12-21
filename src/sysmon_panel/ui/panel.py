@@ -187,21 +187,21 @@ class SysmonPanel(Gtk.Window):
         width = self.get_allocated_width()
         height = self.get_allocated_height()
         x = self.cfg.peek_px + 2
-        y = 34  # room for tall droplet lip (must stay inside window allocation)
+        y = 42  # room for tall droplet lip (must stay inside window allocation)
         ww = width - x  # flush to right window/screen edge (no gap)
-        hh = height - 68
+        hh = height - 84
         radius = 18
 
         # Left corners rounded. Right edge flush to monitor edge.
-        # Top/bottom right corners: large stretched droplet-like outward lip.
+        # Top/bottom right corners: extra stretched droplet-like outward lip.
         cr.new_sub_path()
         cr.move_to(x + radius, y)
-        cr.line_to(x + ww - 74, y)
+        cr.line_to(x + ww - 86, y)
         # top-right droplet lip (larger / longer / taller)
-        cr.curve_to(x + ww - 16, y, x + ww, y - 10, x + ww, y - 30)
-        cr.line_to(x + ww, y + hh + 30)
+        cr.curve_to(x + ww - 18, y, x + ww, y - 14, x + ww, y - 38)
+        cr.line_to(x + ww, y + hh + 38)
         # bottom-right droplet lip
-        cr.curve_to(x + ww, y + hh + 10, x + ww - 16, y + hh, x + ww - 74, y + hh)
+        cr.curve_to(x + ww, y + hh + 14, x + ww - 18, y + hh, x + ww - 86, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)
@@ -382,20 +382,22 @@ class SysmonPanel(Gtk.Window):
             rel_inside, _rx, _ry = rel
             rel_xy = (_rx, _ry)
 
+        # Window-relative coords are freshest for THIS window (handles X11 stale global).
+        if rel_inside is not None:
+            return PointerSample(
+                x=pos.x if pos.known else None,
+                y=pos.y if pos.known else None,
+                source=(pos.source if pos.known else "window") + "+rel",
+                inside=rel_inside,
+                trusted=pos.trusted if pos.known else False,
+                timestamp=now,
+            )
+
         if pos.known:
             inside = self._window_contains(pos.x, pos.y)
-            # Trusted X11 global coords are authoritative/fresh.
-            if pos.trusted:
-                return PointerSample(
-                    x=pos.x, y=pos.y, source=pos.source,
-                    inside=inside, trusted=True, timestamp=now,
-                )
-            # Untrusted global: use window-relative hint when present.
-            if rel_inside is not None:
-                inside = rel_inside
             return PointerSample(
                 x=pos.x, y=pos.y, source=pos.source,
-                inside=inside, trusted=False, timestamp=now,
+                inside=inside, trusted=pos.trusted, timestamp=now,
             )
 
         # No global coords: window-relative fallback.
@@ -482,21 +484,41 @@ class SysmonPanel(Gtk.Window):
         self.log.info("hide")
         self._start_anim(self.hidden_x, self.cfg.hide_duration_s)
 
-    def _on_pointer_event(self, _widget: Gtk.Widget, _event: Gdk.Event) -> bool:
-        """Enter/leave events only trigger an immediate poll.
-
-        Polling remains the single source of truth, so a synthetic or stale
-        GTK event can never change the outcome on its own — it just makes the
-        reaction snappier than waiting for the next timer tick.
-        """
+    def _on_pointer_event(self, _widget: Gtk.Widget, event: Gdk.Event) -> bool:
+        """Enter/leave events trigger immediate poll; leave also schedules close check."""
         self._poll_pointer()
+        # On leave, schedule a hard close-check after grace period.
+        try:
+            et = getattr(event, "type", None)
+            if et == Gdk.EventType.LEAVE_NOTIFY:
+                detail = getattr(event, "detail", None)
+                # ignore inferior/virtual leaves
+                if detail not in (getattr(Gdk.NotifyType, "INFERIOR", None),):
+                    delay_ms = int(max(200, self.cfg.hide_grace_s * 1000) + 120)
+                    GLib.timeout_add(delay_ms, self._force_close_check)
+        except Exception:
+            pass
         return False
+
+    def _force_close_check(self) -> bool:
+        """After leave+grace, close if pointer is not inside."""
+        try:
+            if self.geom is None:
+                return False
+            sample = self._read_pointer_sample()
+            if not sample.inside:
+                should_open = self.hover.update(sample)
+                if not should_open:
+                    self._sync_animation(False)
+                    return False
+                return True  # grace not elapsed yet; check again
+            self._poll_pointer()
+            return False
+        except Exception:
+            return False
 
     def _on_motion(self, _widget: Gtk.Widget, event: Gdk.EventMotion) -> bool:
         now = time.monotonic()
-        # The event carries its own window-relative coordinates, which are
-        # fresh even when a global query is frozen. Used only as weak
-        # evidence, and only when no trusted source exists (see hover.py).
         try:
             ww, wh = self.get_size()
             if 0 <= event.x < ww and 0 <= event.y < wh:
