@@ -187,21 +187,21 @@ class SysmonPanel(Gtk.Window):
         width = self.get_allocated_width()
         height = self.get_allocated_height()
         x = self.cfg.peek_px + 2
-        y = 8
+        y = 28  # room for tall droplet lip (must stay inside window allocation)
         ww = width - x  # flush to right window/screen edge (no gap)
-        hh = height - 16
+        hh = height - 56
         radius = 18
 
         # Left corners rounded. Right edge flush to monitor edge.
-        # Top/bottom right corners: larger stretched droplet-like outward lip.
+        # Top/bottom right corners: big stretched droplet-like outward lip.
         cr.new_sub_path()
         cr.move_to(x + radius, y)
-        cr.line_to(x + ww - 46, y)
-        # top-right droplet lip (bigger / longer / taller)
-        cr.curve_to(x + ww - 10, y, x + ww, y - 2, x + ww, y - 16)
-        cr.line_to(x + ww, y + hh + 16)
+        cr.line_to(x + ww - 64, y)
+        # top-right droplet lip (larger / longer / taller)
+        cr.curve_to(x + ww - 14, y, x + ww, y - 6, x + ww, y - 24)
+        cr.line_to(x + ww, y + hh + 24)
         # bottom-right droplet lip
-        cr.curve_to(x + ww, y + hh + 2, x + ww - 10, y + hh, x + ww - 46, y + hh)
+        cr.curve_to(x + ww, y + hh + 6, x + ww - 14, y + hh, x + ww - 64, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)
@@ -382,28 +382,25 @@ class SysmonPanel(Gtk.Window):
             rel_inside, _rx, _ry = rel
             rel_xy = (_rx, _ry)
 
-        # Prefer window-relative inside/outside when available (fresh for this window).
-        # Global coords are used as source metadata only.
-        if rel_inside is not None:
-            return PointerSample(
-                x=pos.x if pos.known else None,
-                y=pos.y if pos.known else None,
-                source=pos.source if pos.known else "window",
-                inside=rel_inside,
-                trusted=pos.trusted if pos.known else False,
-                timestamp=now,
-            )
-
         if pos.known:
             inside = self._window_contains(pos.x, pos.y)
+            # Trusted X11 global coords are authoritative/fresh.
+            if pos.trusted:
+                return PointerSample(
+                    x=pos.x, y=pos.y, source=pos.source,
+                    inside=inside, trusted=True, timestamp=now,
+                )
+            # Untrusted global: use window-relative hint when present.
+            if rel_inside is not None:
+                inside = rel_inside
             return PointerSample(
-                x=pos.x,
-                y=pos.y,
-                source=pos.source,
-                inside=inside,
-                trusted=pos.trusted,
-                timestamp=now,
+                x=pos.x, y=pos.y, source=pos.source,
+                inside=inside, trusted=False, timestamp=now,
             )
+
+        # No global coords: window-relative fallback.
+        if rel_inside is not None:
+            return PointerSample(None, None, "window", rel_inside, False, now)
 
         return PointerSample(None, None, "none", False, False, now)
 
