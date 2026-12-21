@@ -193,15 +193,15 @@ class SysmonPanel(Gtk.Window):
         radius = 18
 
         # Left corners rounded. Right edge flush to monitor edge.
-        # Top/bottom right corners: stretched droplet-like outward lip.
+        # Top/bottom right corners: larger stretched droplet-like outward lip.
         cr.new_sub_path()
         cr.move_to(x + radius, y)
-        cr.line_to(x + ww - 38, y)
-        # top-right droplet lip (stretched outward)
-        cr.curve_to(x + ww - 10, y, x + ww, y - 1, x + ww, y - 10)
-        cr.line_to(x + ww, y + hh + 10)
+        cr.line_to(x + ww - 46, y)
+        # top-right droplet lip (bigger / longer / taller)
+        cr.curve_to(x + ww - 10, y, x + ww, y - 2, x + ww, y - 16)
+        cr.line_to(x + ww, y + hh + 16)
         # bottom-right droplet lip
-        cr.curve_to(x + ww, y + hh + 1, x + ww - 10, y + hh, x + ww - 38, y + hh)
+        cr.curve_to(x + ww, y + hh + 2, x + ww - 10, y + hh, x + ww - 46, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)
@@ -376,19 +376,26 @@ class SysmonPanel(Gtk.Window):
         pos = self.pointer.query()
         rel = self._pointer_in_window()
 
-        # If window-relative coords say outside, trust that (fresh for this window).
         rel_inside = None
+        rel_xy = (None, None)
         if rel is not None:
             rel_inside, _rx, _ry = rel
+            rel_xy = (_rx, _ry)
+
+        # Prefer window-relative inside/outside when available (fresh for this window).
+        # Global coords are used as source metadata only.
+        if rel_inside is not None:
+            return PointerSample(
+                x=pos.x if pos.known else None,
+                y=pos.y if pos.known else None,
+                source=pos.source if pos.known else "window",
+                inside=rel_inside,
+                trusted=pos.trusted if pos.known else False,
+                timestamp=now,
+            )
 
         if pos.known:
             inside = self._window_contains(pos.x, pos.y)
-            # Guard against stale global coords claiming inside while local says outside.
-            if inside and rel_inside is False:
-                inside = False
-            # If global says outside but local says inside, treat as inside.
-            if (not inside) and rel_inside is True:
-                inside = True
             return PointerSample(
                 x=pos.x,
                 y=pos.y,
@@ -398,9 +405,6 @@ class SysmonPanel(Gtk.Window):
                 timestamp=now,
             )
 
-        # Fallback: window-relative device position.
-        if rel_inside is not None:
-            return PointerSample(None, None, "window", rel_inside, False, now)
         return PointerSample(None, None, "none", False, False, now)
 
     def _pointer_in_window(self) -> tuple[bool, float, float] | None:
