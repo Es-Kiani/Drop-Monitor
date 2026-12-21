@@ -9,7 +9,7 @@ from __future__ import annotations
 import signal
 import sys
 
-from .config import Config
+from .config import Config, load_dotenv
 from .platform_compat import (
     configure_gdk_backend,
     has_display,
@@ -72,6 +72,8 @@ def _report_missing_display() -> None:
 
 def main() -> None:
     """Bootstrap configuration, GTK and the panel window, then run the main loop."""
+    # .env is optional; real env vars always win (override=False).
+    load_dotenv()
     cfg = Config.from_env()
     configure_gdk_backend(cfg.gdk_backend)
 

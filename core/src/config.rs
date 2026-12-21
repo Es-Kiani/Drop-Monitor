@@ -1,4 +1,6 @@
 use std::env;
+use std::fs;
+use std::path::Path;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -51,8 +53,47 @@ fn parse_bool(v: Option<String>, d: bool) -> bool {
     }
 }
 
+fn parse_dotenv(text: &str) -> std::collections::BTreeMap<String, String> {
+    let mut map = std::collections::BTreeMap::new();
+    for raw in text.lines() {
+        let mut line = raw.trim().to_string();
+        if line.is_empty() || line.starts_with('#') { continue; }
+        if line.to_lowercase().starts_with("export ") { line = line[7..].trim().to_string(); }
+        let Some((k,v)) = line.split_once('=') else { continue; };
+        let key = k.trim().to_string();
+        let mut val = v.trim().to_string();
+        if val.len() >= 2 {
+            let bytes = val.as_bytes();
+            let first = bytes[0] as char;
+            let last = bytes[bytes.len()-1] as char;
+            if (first == '"' && last == '"') || (first == ''' && last == ''') {
+                val = val[1..val.len()-1].to_string();
+            }
+        }
+        if !key.is_empty() { map.insert(key, val); }
+    }
+    map
+}
+
+/// Load .env into process env (does not override existing vars). Missing file is ignored.
+pub fn load_dotenv(path: Option<&Path>) -> std::collections::BTreeMap<String, String> {
+    let p = path.map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default().join(".env"));
+    let Ok(text) = fs::read_to_string(&p) else { return std::collections::BTreeMap::new(); };
+    let map = parse_dotenv(&text);
+    for (k,v) in &map {
+        if env::var_os(k).is_none() { unsafe { env::set_var(k, v); } }
+    }
+    map
+}
+
 impl Config {
     pub fn from_env() -> Self { Self::from_lookup(|k| env::var(k).ok()) }
+
+    /// Load .env (if present) then read config from env. Real env vars win.
+    pub fn from_env_with_dotenv() -> Self {
+        let _ = load_dotenv(None);
+        Self::from_env()
+    }
 
     pub fn from_lookup<F>(get: F) -> Self
     where F: Fn(&str) -> Option<String> {
@@ -98,5 +139,13 @@ mod tests {
         assert_eq!(c.peek_px, 20);
         assert!(c.debug);
         assert_eq!(c.stats_interval_ms, 850); // bad -> fallback
+    }
+
+    #[test] fn dotenv_parse_basic() {
+        let map = super::parse_dotenv("A=1\n#c\nexport B = two\nC='x y'\nD=\"z\"\n");
+        assert_eq!(map.get("A").unwrap(), "1");
+        assert_eq!(map.get("B").unwrap(), "two");
+        assert_eq!(map.get("C").unwrap(), "x y");
+        assert_eq!(map.get("D").unwrap(), "z");
     }
 }

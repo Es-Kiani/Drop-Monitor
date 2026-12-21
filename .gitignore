@@ -9,6 +9,11 @@ build/
 .ruff_cache/
 .venv/
 venv/
+.env
+.env.*
+!.env.example
 /target
 core/target
 ui-gtk/target
+/.cargo-home/
+/.cargo-target/

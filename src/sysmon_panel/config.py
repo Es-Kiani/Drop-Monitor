@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 import os
+from pathlib import Path
 
 from .platform_compat import default_debug_log_path
 
@@ -44,6 +45,44 @@ def _env_float(raw: str | None, default: float) -> float:
         return float(raw.strip())
     except (ValueError, AttributeError):
         return default
+
+def _parse_dotenv(text: str) -> dict[str, str]:
+    data: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.lower().startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        if key:
+            data[key] = value
+    return data
+
+
+def load_dotenv(path: str | os.PathLike[str] | None = None, *, override: bool = False) -> dict[str, str]:
+    """Load KEY=VALUE pairs from a .env file into os.environ.
+
+    - Does not override existing env vars unless override=True.
+    - Missing/unreadable file is ignored (safe default).
+    """
+    target = Path(path) if path is not None else Path.cwd() / ".env"
+    try:
+        text = target.read_text(encoding="utf-8")
+    except Exception:
+        return {}
+    data = _parse_dotenv(text)
+    for k, v in data.items():
+        if override or k not in os.environ:
+            os.environ[k] = v
+    return data
+
 
 
 @dataclass(frozen=True, slots=True)
