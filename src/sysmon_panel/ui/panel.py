@@ -36,7 +36,7 @@ from .pointer import PointerQuery
 
 # Window defaults used before the first real size query succeeds.
 _FALLBACK_WIDTH = 150
-_FALLBACK_HEIGHT = 960
+_FALLBACK_HEIGHT = 980
 
 
 class SysmonPanel(Gtk.Window):
@@ -132,11 +132,11 @@ class SysmonPanel(Gtk.Window):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         root.set_halign(Gtk.Align.CENTER)
         root.set_valign(Gtk.Align.FILL)
-        root.set_margin_top(78)     # keep clock inside background (below droplet lip)
-        root.set_margin_bottom(74)  # keep last row clear of bottom lip
+        root.set_margin_top(86)     # keep clock inside background (below droplet lip)
+        root.set_margin_bottom(86)  # keep last row clear of bottom lip
         root.set_margin_start(6)
         root.set_margin_end(6)
-        root.set_size_request(-1, 840)
+        root.set_size_request(-1, 860)
         wrap.pack_start(root, True, True, 0)
 
         self.clock = Gtk.Label(label="--:--:--")
@@ -188,9 +188,9 @@ class SysmonPanel(Gtk.Window):
         width = self.get_allocated_width()
         height = self.get_allocated_height()
         x = self.cfg.peek_px + 2
-        y = 48  # top inset; leaves room so droplet lip stays inside window
+        y = 52  # top inset; leaves room so droplet lip stays inside window
         ww = width - x  # flush to right window/screen edge (no gap)
-        hh = height - 96
+        hh = height - 104
         radius = 18
 
         # Left corners rounded. Right edge flush to monitor edge.
@@ -199,8 +199,8 @@ class SysmonPanel(Gtk.Window):
         cr.move_to(x + radius, y)
         cr.line_to(x + ww - 92, y)
         # top-right droplet lip (larger / longer / taller)
-        cr.curve_to(x + ww - 18, y, x + ww, y - 14, x + ww, y - 42)
-        cr.line_to(x + ww, y + hh + 42)
+        cr.curve_to(x + ww - 18, y, x + ww, y - 14, x + ww, y - 44)
+        cr.line_to(x + ww, y + hh + 44)
         # bottom-right droplet lip
         cr.curve_to(x + ww, y + hh + 14, x + ww - 18, y + hh, x + ww - 92, y + hh)
         cr.line_to(x + radius, y + hh)
