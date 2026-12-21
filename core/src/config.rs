@@ -66,7 +66,7 @@ fn parse_dotenv(text: &str) -> std::collections::BTreeMap<String, String> {
             let bytes = val.as_bytes();
             let first = bytes[0] as char;
             let last = bytes[bytes.len()-1] as char;
-            if (first == '"' && last == '"') || (first == ''' && last == ''') {
+            if (first == '"' && last == '"') || (first == '\'' && last == '\'') {
                 val = val[1..val.len()-1].to_string();
             }
         }
