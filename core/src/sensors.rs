@@ -25,6 +25,30 @@ impl NetworkSample {
 #[derive(Clone, Debug)]
 pub struct DiskSample { pub read_bps: f64, pub write_bps: f64, pub activity_frac: f64, pub label: String }
 
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Snapshot {
+    pub cpu_percent: f64,
+    pub cpu_cores: usize,
+    pub cpu_label: String,
+    pub ram_percent: f64,
+    pub ram_label: String,
+    pub ram_total_bytes: u64,
+    pub ram_scale_bytes: u64,
+    pub gpu_available: bool,
+    pub gpu_percent: f64,
+    pub gpu_label: String,
+    pub net_down_bps: f64,
+    pub net_up_bps: f64,
+    pub net_down: String,
+    pub net_up: String,
+    pub net_down_frac: f64,
+    pub net_up_frac: f64,
+    pub disk_read_bps: f64,
+    pub disk_write_bps: f64,
+    pub disk_activity_frac: f64,
+    pub disk_label: String,
+}
+
 fn read_file(path: &str) -> Option<String> { std::fs::read_to_string(path).ok() }
 
 fn cpu_totals() -> Option<(u64,u64)> {
@@ -194,6 +218,35 @@ impl SystemSampler {
         let activity = if io != lio { busy_frac.max(throughput_frac) } else { throughput_frac };
         let disk = DiskSample { read_bps, write_bps, activity_frac: activity, label: disk_label(read_bps, write_bps) };
         (net, disk)
+    }
+
+    pub fn snapshot(&mut self) -> Snapshot {
+        let cpu = self.sample_cpu();
+        let mem = self.sample_memory();
+        let gpu = self.sample_gpu();
+        let (net, disk) = self.sample_network_and_disk();
+        Snapshot {
+            cpu_percent: cpu.percent,
+            cpu_cores: cpu.cores,
+            cpu_label: cpu.label(),
+            ram_percent: mem.percent,
+            ram_label: mem.label(),
+            ram_total_bytes: mem.total_bytes,
+            ram_scale_bytes: mem.scale_bytes,
+            gpu_available: gpu.available,
+            gpu_percent: gpu.percent,
+            gpu_label: gpu.label,
+            net_down_bps: net.down_bps,
+            net_up_bps: net.up_bps,
+            net_down: format!("{}  MB/s", net.down_rate()),
+            net_up: format!("{}  MB/s", net.up_rate()),
+            net_down_frac: net.down_frac,
+            net_up_frac: net.up_frac,
+            disk_read_bps: disk.read_bps,
+            disk_write_bps: disk.write_bps,
+            disk_activity_frac: disk.activity_frac,
+            disk_label: disk.label,
+        }
     }
 }
 

@@ -5,4 +5,4 @@ pub mod units;
 
 pub use config::Config;
 pub use hover::{HoverController, PointerSample};
-pub use sensors::{SystemSampler, CpuSample, MemorySample, GpuSample, NetworkSample, DiskSample};
+pub use sensors::{SystemSampler, CpuSample, MemorySample, GpuSample, NetworkSample, DiskSample, Snapshot};
