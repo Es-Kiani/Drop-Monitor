@@ -74,10 +74,7 @@ fn disk_totals() -> (u64,u64,u64) {
             let name = cols[2];
             // skip loops/ram/partitions (simple heuristic: ends with digit but nvme/nvme0n1p1; keep whole disks)
             if name.starts_with("loop") || name.starts_with("ram") { continue; }
-            let is_part = name.chars().last().map(|c| c.is_ascii_digit()).unwrap_or(false)
-                && !(name.starts_with("nvme") && name.contains('n') && !name.contains('p'))
-                && !name.starts_with("dm-");
-            // better: count only whole disks (sdX, nvme0n1, vdX, mmcblk0) - skip partitions
+            // count only whole disks (sdX, nvme0n1, vdX, mmcblk0) - skip partitions
             let dominated = (name.starts_with("sd") || name.starts_with("vd") || name.starts_with("hd")) && name.chars().last().unwrap().is_ascii_digit();
             let nvme_part = name.starts_with("nvme") && name.contains('p');
             let mmc_part = name.starts_with("mmcblk") && name.contains('p');
