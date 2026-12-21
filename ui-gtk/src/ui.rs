@@ -16,7 +16,7 @@ pub fn run() {
 }
 
 fn build_ui(app: &Application) {
-    let cfg = Config::from_env();
+    let cfg = Config::from_env_with_dotenv();
     let sampler = Rc::new(RefCell::new(SystemSampler::new()));
     let hover = Rc::new(RefCell::new(HoverController::new(cfg.clone())));
     let t0 = Instant::now();
