@@ -132,10 +132,11 @@ class SysmonPanel(Gtk.Window):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         root.set_halign(Gtk.Align.CENTER)
         root.set_valign(Gtk.Align.FILL)
-        root.set_margin_top(40)     # keep clock inside tall top droplet lip
-        root.set_margin_bottom(40)  # keep bottom text inside tall bottom lip
+        root.set_margin_top(46)     # keep clock inside tall top droplet lip
+        root.set_margin_bottom(46)  # keep bottom text inside tall bottom lip
         root.set_margin_start(6)
         root.set_margin_end(6)
+        root.set_size_request(-1, 700)
         wrap.pack_start(root, True, True, 0)
 
         self.clock = Gtk.Label(label="--:--:--")
