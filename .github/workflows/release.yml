@@ -49,9 +49,9 @@ jobs:
             os: windows-latest
             target: i686-pc-windows-msvc
             archive: zip
-          # macOS: Intel + Apple Silicon
+          # macOS: Intel + Apple Silicon (build on macos-latest to avoid Intel runner queue)
           - name: macos-intel-x86_64
-            os: macos-15-intel
+            os: macos-latest
             target: x86_64-apple-darwin
             archive: tar.gz
           - name: macos-apple-silicon-aarch64
@@ -76,6 +76,8 @@ jobs:
           cache-on-failure: false
 
       - name: Build core (release)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: cargo build -p drop-core --release --target ${{ matrix.target }}
 
       - name: Package

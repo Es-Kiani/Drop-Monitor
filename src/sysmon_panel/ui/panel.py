@@ -379,15 +379,15 @@ class SysmonPanel(Gtk.Window):
         if geom is None:
             return False
         # Reveal only when cursor is glued to right edge (small strip).
-        edge_px = 4
+        edge_px = 3
         x0 = geom.x + geom.width - edge_px
         x1 = geom.x + geom.width
-        # vertical band around panel only
+        # Only the panel's vertical band.
         try:
             _wx, wy = self.get_position()
             _ww, wh = self.get_size()
-            y0 = max(geom.y, wy)
-            y1 = min(geom.y + geom.height, wy + wh)
+            y0 = wy
+            y1 = wy + wh
         except Exception:
             y0, y1 = geom.y, geom.y + geom.height
         return (x0 <= px <= x1) and (y0 <= py <= y1)
@@ -407,26 +407,11 @@ class SysmonPanel(Gtk.Window):
         if self._gtk_inside is not None and (now - self._gtk_inside_ts) <= 2.0:
             gtk_inside = self._gtk_inside
 
-        # When collapsed: reveal only from right-edge hot zone.
+        # When collapsed: reveal only from absolute right screen edge strip.
         # When open: keep open while pointer is inside panel.
         is_open = (self.target_x == self.shown_x)
         if not is_open:
-            edge_hit = False
-            if pos.known:
-                edge_hit = self._edge_hotzone_contains(pos.x, pos.y)
-            # Fallback: collapsed window exposes only peek strip at right edge.
-            # Pointer inside that visible strip counts as edge hit.
-            if not edge_hit and rel_inside is True:
-                # confirm strip is actually at right edge
-                try:
-                    wx, wy = self.get_position()
-                    ww, wh = self.get_size()
-                    if self.geom is not None:
-                        edge_hit = (wx + ww) >= (self.geom.x + self.geom.width - 2)
-                    else:
-                        edge_hit = True
-                except Exception:
-                    edge_hit = True
+            edge_hit = bool(pos.known and self._edge_hotzone_contains(pos.x, pos.y))
             return PointerSample(
                 x=pos.x if pos.known else None,
                 y=pos.y if pos.known else None,
