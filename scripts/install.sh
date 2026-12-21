@@ -242,6 +242,9 @@ main() {
   echo "    ${PROJECT_ROOT}/scripts/run.sh"
   echo "  or:"
   echo "    cd ${PROJECT_ROOT} && PYTHONPATH=src python3 -m sysmon_panel"
+  echo "  systemd user service (boot/login session):"
+  echo "    mkdir -p ~/.config/systemd/user && cp ${PROJECT_ROOT}/contrib/systemd/drop-monitor.service ~/.config/systemd/user/"
+  echo "    systemctl --user daemon-reload && systemctl --user enable --now drop-monitor.service"
 }
 
 main
