@@ -35,8 +35,8 @@ from .hover import HoverController, PointerSample
 from .pointer import PointerQuery
 
 # Window defaults used before the first real size query succeeds.
-_FALLBACK_WIDTH = 150
-_FALLBACK_HEIGHT = 980
+_FALLBACK_WIDTH = 146
+_FALLBACK_HEIGHT = 740
 
 
 class SysmonPanel(Gtk.Window):
@@ -129,20 +129,19 @@ class SysmonPanel(Gtk.Window):
         wrap.pack_start(handle_wrap, False, False, 0)
 
         # Panel body: clock on top, then the five gauges stacked vertically.
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         root.set_halign(Gtk.Align.CENTER)
         root.set_valign(Gtk.Align.FILL)
-        root.set_margin_top(86)     # keep clock inside background (below droplet lip)
-        root.set_margin_bottom(86)  # keep last row clear of bottom lip
+        root.set_margin_top(56)     # clear top droplet lip; clock stays inside background
+        root.set_margin_bottom(40)  # clear bottom droplet lip
         root.set_margin_start(6)
-        root.set_margin_end(6)
-        root.set_size_request(-1, 860)
+        root.set_margin_end(8)
         wrap.pack_start(root, True, True, 0)
 
         self.clock = Gtk.Label(label="--:--:--")
         self.clock.set_halign(Gtk.Align.CENTER)
-        self.clock.set_margin_top(8)
-        self.clock.set_margin_bottom(12)
+        self.clock.set_margin_top(2)
+        self.clock.set_margin_bottom(8)
         self.clock.get_style_context().add_class("clock")
         root.pack_start(self.clock, False, False, 0)
 
@@ -188,21 +187,21 @@ class SysmonPanel(Gtk.Window):
         width = self.get_allocated_width()
         height = self.get_allocated_height()
         x = self.cfg.peek_px + 2
-        y = 52  # top inset; leaves room so droplet lip stays inside window
+        y = 30  # top inset; droplet lip drawn inside allocation  # top inset; droplet lip drawn inside allocation
         ww = width - x  # flush to right window/screen edge (no gap)
-        hh = height - 104
+        hh = height - 60
         radius = 18
 
         # Left corners rounded. Right edge flush to monitor edge.
-        # Top/bottom right corners: extra stretched droplet-like outward lip.
+        # Top/bottom right corners: stretched droplet-like outward lip.
         cr.new_sub_path()
         cr.move_to(x + radius, y)
-        cr.line_to(x + ww - 92, y)
-        # top-right droplet lip (larger / longer / taller)
-        cr.curve_to(x + ww - 18, y, x + ww, y - 14, x + ww, y - 44)
-        cr.line_to(x + ww, y + hh + 44)
+        cr.line_to(x + ww - 82, y)
+        # top-right droplet lip (stretched outward)
+        cr.curve_to(x + ww - 18, y, x + ww, y - 10, x + ww, y - 30)
+        cr.line_to(x + ww, y + hh + 30)
         # bottom-right droplet lip
-        cr.curve_to(x + ww, y + hh + 14, x + ww - 18, y + hh, x + ww - 92, y + hh)
+        cr.curve_to(x + ww, y + hh + 10, x + ww - 18, y + hh, x + ww - 82, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)

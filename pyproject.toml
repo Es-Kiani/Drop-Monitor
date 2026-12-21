@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "drop-monitor"
-version = "0.1.0"
+version = "0.2.5"
 description = "Minimal edge-docked system resource popup panel for Linux desktops (GTK3/X11)."
 readme = "README.md"
 requires-python = ">=3.10"
