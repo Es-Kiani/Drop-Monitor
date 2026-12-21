@@ -77,6 +77,11 @@ def main() -> None:
     cfg = Config.from_env()
     configure_gdk_backend(cfg.gdk_backend)
 
+    if "--settings" in sys.argv:
+        from .ui.settings import main as settings_main
+        settings_main()
+        return
+
     import gi
 
     gi.require_version("Gtk", "3.0")

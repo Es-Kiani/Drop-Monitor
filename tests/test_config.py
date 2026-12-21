@@ -14,7 +14,7 @@ def test_defaults_preserve_visual_baseline() -> None:
     assert cfg.stats_interval_ms == 850
     assert cfg.pointer_poll_ms == 80
     assert cfg.peek_px == 14
-    assert cfg.hide_grace_s == pytest.approx(0.80)
+    assert cfg.hide_grace_s == pytest.approx(1.0)
     assert cfg.reveal_cooldown_s == pytest.approx(0.30)
 
 
@@ -53,7 +53,7 @@ def test_from_env_ignores_malformed_values() -> None:
             "SYSMON_STATS_INTERVAL_MS": "1.5",
         }
     )
-    assert cfg.hide_grace_s == pytest.approx(0.80)
+    assert cfg.hide_grace_s == pytest.approx(1.0)
     assert cfg.peek_px == 14
     assert cfg.stats_interval_ms == 850
 

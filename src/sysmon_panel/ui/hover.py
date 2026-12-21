@@ -67,13 +67,12 @@ class PointerSample:
 class HoverController:
     """Decides whether the panel should be open, from pointer samples.
 
-    The controller keeps a single "last credible inside" anchor. The panel is
-    open while that anchor is younger than ``hide_grace_s``, so:
-
-    * trusted + inside  → anchor refreshed every sample → open forever;
-    * trusted + outside → anchor freezes → closes ``hide_grace_s`` later;
-    * untrusted + inside (trusted source seen before) → anchor *not*
-      refreshed → closes after the grace period instead of sticking open.
+    Anchor = last credible "inside" evidence.
+    - inside sample (trusted, or untrusted-only session) refreshes anchor.
+    - outside sample NEVER refreshes anchor.
+    Panel stays open while anchor age < hide_grace_s.
+    => after pointer leaves, panel closes after grace (default 1.0s), even if
+       global pointer coords become stale/frozen.
     """
 
     def __init__(self, config: Config, clock: Callable[[], float] = time.monotonic) -> None:
@@ -128,13 +127,7 @@ class HoverController:
         self._hold_until = 0.0
 
     def note_motion_inside(self, now: float) -> None:
-        """Weak "inside" evidence from a GTK motion event.
-
-        Only used when no trusted coordinate source is available. On X11 the
-        X server coordinates are authoritative and a motion event must never
-        override them — otherwise a stream of stale synthetic events could
-        keep the panel open forever.
-        """
+        """Weak inside evidence from GTK motion. Never overrides trusted source."""
         if not self._trusted_seen:
             self._last_inside = now
 

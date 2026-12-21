@@ -188,19 +188,18 @@ class SysmonPanel(Gtk.Window):
         height = self.get_allocated_height()
         x = self.cfg.peek_px + 2
         y = 8
-        ww = width - x
+        ww = width - x - 4  # leave room for right-side droplet bulge
         hh = height - 16
         radius = 18
 
-        # Left corners rounded. Right edge flush to the monitor, with small
-        # outward bulges for a droplet/adhesion feel (slightly more pronounced).
-        # Bulge stays inside the widget bounds (y margin is 8px).
+        # Left corners rounded. Right edge flush to monitor, with stronger
+        # droplet-like outward bulge (water drop clinging to tube wall).
         cr.new_sub_path()
         cr.move_to(x + radius, y)
-        cr.line_to(x + ww - 26, y)
-        cr.curve_to(x + ww - 10, y, x + ww - 1, y - 1, x + ww, y - 6)
-        cr.line_to(x + ww, y + hh + 6)
-        cr.curve_to(x + ww - 1, y + hh + 1, x + ww - 10, y + hh, x + ww - 26, y + hh)
+        cr.line_to(x + ww - 30, y)
+        cr.curve_to(x + ww - 8, y + 2, x + ww + 2, y - 2, x + ww + 2, y - 10)
+        cr.line_to(x + ww + 2, y + hh + 10)
+        cr.curve_to(x + ww + 2, y + hh + 2, x + ww - 8, y + hh - 2, x + ww - 30, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)
@@ -221,6 +220,38 @@ class SysmonPanel(Gtk.Window):
         self.show_all()
         GLib.timeout_add(60, self._finish_position)
         return False
+
+    def _maybe_reposition(self) -> None:
+        """Re-dock when monitor geometry changes (multi-monitor safe)."""
+        try:
+            geom = self._pick_monitor_geom()
+        except Exception:
+            return
+        if geom is None:
+            return
+        if self.geom is None:
+            return
+        if (geom.x, geom.y, geom.width, geom.height) == (self.geom.x, self.geom.y, self.geom.width, self.geom.height):
+            return
+        # recompute positions
+        self.geom = geom
+        win_w, win_h = self.get_size()
+        if win_w <= 1:
+            win_w, win_h = _FALLBACK_WIDTH, _FALLBACK_HEIGHT
+        self.shown_x = geom.x + geom.width - win_w - self.cfg.edge_margin_px
+        handle_w = self.cfg.peek_px + 6
+        self.hidden_x = geom.x + geom.width - handle_w
+        self.y = geom.y + max(6, (geom.height - win_h) // 2)
+        max_y = geom.y + geom.height - win_h - 4
+        if self.y > max_y:
+            self.y = max(geom.y + 4, max_y)
+        # snap to current target side
+        self.current_x = self.shown_x if self.target_x == self.shown_x else self.hidden_x
+        self.target_x = self.current_x
+        try:
+            self.move(self.current_x, self.y)
+        except Exception:
+            pass
 
     def _finish_position(self) -> bool:
         geom = self._pick_monitor_geom()
@@ -272,23 +303,55 @@ class SysmonPanel(Gtk.Window):
         return False
 
     def _pick_monitor_geom(self) -> Gdk.Rectangle:
-        """Work area of the monitor the panel lives on."""
+        """Work area of monitor chosen by config (multi-monitor aware)."""
         display = Gdk.Display.get_default()
         monitor = None
-        try:
-            win = self.get_window()
-            if win is not None and display is not None and hasattr(
-                display, "get_monitor_at_window"
-            ):
-                monitor = display.get_monitor_at_window(win)
-        except Exception:
-            monitor = None
-        if monitor is None and display is not None:
-            monitor = display.get_primary_monitor() or display.get_monitor(0)
+        choice = (getattr(self.cfg, "monitor", "primary") or "primary").strip().lower()
+
+        def by_index(i: int):
+            try:
+                if display and hasattr(display, "get_n_monitors") and i < display.get_n_monitors():
+                    return display.get_monitor(i)
+            except Exception:
+                return None
+            return None
+
+        if choice.startswith("index:"):
+            try:
+                monitor = by_index(int(choice.split(":", 1)[1]))
+            except Exception:
+                monitor = None
+        elif choice == "cursor":
+            # monitor under pointer
+            try:
+                if display:
+                    seat = display.get_default_seat()
+                    ptr = seat.get_pointer() if seat else None
+                    if ptr:
+                        _scr, x, y = ptr.get_position()
+                        if hasattr(display, "get_monitor_at_point"):
+                            monitor = display.get_monitor_at_point(x, y)
+            except Exception:
+                monitor = None
+
         if monitor is None:
-            # Fallback for unusual environments (no monitor info reported).
+            try:
+                win = self.get_window()
+                if win is not None and display is not None and hasattr(display, "get_monitor_at_window"):
+                    monitor = display.get_monitor_at_window(win)
+            except Exception:
+                monitor = None
+        if monitor is None and display is not None:
+            try:
+                monitor = display.get_primary_monitor() or display.get_monitor(0)
+            except Exception:
+                monitor = None
+        if monitor is None:
             return Gdk.Rectangle()
-        return monitor.get_workarea()
+        try:
+            return monitor.get_workarea()
+        except Exception:
+            return monitor.get_geometry()
 
     def _slide_in_intro(self) -> bool:
         """Startup flourish: slide in, stay open briefly, then follow the pointer."""
@@ -309,21 +372,33 @@ class SysmonPanel(Gtk.Window):
         """Build one pointer sample for the hover controller."""
         now = time.monotonic()
         pos = self.pointer.query()
+        rel = self._pointer_in_window()
+
+        # If window-relative coords say outside, trust that (fresh for this window).
+        rel_inside = None
+        if rel is not None:
+            rel_inside, _rx, _ry = rel
+
         if pos.known:
+            inside = self._window_contains(pos.x, pos.y)
+            # Guard against stale global coords claiming inside while local says outside.
+            if inside and rel_inside is False:
+                inside = False
+            # If global says outside but local says inside, treat as inside.
+            if (not inside) and rel_inside is True:
+                inside = True
             return PointerSample(
                 x=pos.x,
                 y=pos.y,
                 source=pos.source,
-                inside=self._window_contains(pos.x, pos.y),
+                inside=inside,
                 trusted=pos.trusted,
                 timestamp=now,
             )
 
-        # Fallback: window-relative device position (still GDK, untrusted).
-        rel = self._pointer_in_window()
-        if rel is not None:
-            inside, _rx, _ry = rel
-            return PointerSample(None, None, "window", inside, False, now)
+        # Fallback: window-relative device position.
+        if rel_inside is not None:
+            return PointerSample(None, None, "window", rel_inside, False, now)
         return PointerSample(None, None, "none", False, False, now)
 
     def _pointer_in_window(self) -> tuple[bool, float, float] | None:
@@ -443,7 +518,7 @@ class SysmonPanel(Gtk.Window):
         self.anim_from = self.current_x
         self.target_x = target_x
         self.anim_t0 = time.monotonic()
-        self.anim_dur = max(0.14, float(duration_s))
+        self.anim_dur = max(0.20, float(duration_s))
         self.animating = True
         self.log.info(
             f"anim from={self.anim_from} to={self.target_x} "
@@ -473,6 +548,9 @@ class SysmonPanel(Gtk.Window):
                 self.move(self.current_x, self.y)
             except Exception:
                 pass
+
+        # keep docked to selected monitor (multi-monitor / changes)
+        self._maybe_reposition()
 
         # Smooth gauge values every frame.
         for gauge in self.gauges:

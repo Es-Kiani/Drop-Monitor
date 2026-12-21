@@ -102,9 +102,10 @@ class Config:
     # --- Edge dock / reveal --------------------------------------------
     peek_px: int = 14
     edge_margin_px: int = 0
-    reveal_duration_s: float = 0.40
-    hide_duration_s: float = 0.34
-    hide_grace_s: float = 0.80
+    monitor: str = "primary"  # primary|cursor|index:N
+    reveal_duration_s: float = 0.55
+    hide_duration_s: float = 0.50
+    hide_grace_s: float = 1.00
     reveal_cooldown_s: float = 0.30
     reveal_abort_s: float = 0.12
     intro_delay_ms: int = 80
@@ -139,9 +140,13 @@ class Config:
             stats_interval_ms=_env_int(
                 env.get("SYSMON_STATS_INTERVAL_MS"), base.stats_interval_ms
             ),
+            frame_interval_ms=_env_int(env.get("SYSMON_FRAME_INTERVAL_MS"), base.frame_interval_ms),
             pointer_poll_ms=_env_int(env.get("SYSMON_POINTER_POLL_MS"), base.pointer_poll_ms),
             peek_px=_env_int(env.get("SYSMON_PEEK_PX"), base.peek_px),
             edge_margin_px=_env_int(env.get("SYSMON_EDGE_MARGIN_PX"), base.edge_margin_px),
+            monitor=env.get("SYSMON_MONITOR", base.monitor),
+            reveal_duration_s=_env_float(env.get("SYSMON_REVEAL_DURATION_S"), base.reveal_duration_s),
+            hide_duration_s=_env_float(env.get("SYSMON_HIDE_DURATION_S"), base.hide_duration_s),
             hide_grace_s=_env_float(env.get("SYSMON_HIDE_GRACE_S"), base.hide_grace_s),
             reveal_cooldown_s=_env_float(
                 env.get("SYSMON_REVEAL_COOLDOWN_S"), base.reveal_cooldown_s

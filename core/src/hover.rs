@@ -68,14 +68,14 @@ mod tests {
         let mut c = HoverController::new(Config::default());
         assert!(c.update(s(1.0,true,true)));
         assert!(c.update(s(1.7,false,true)));
-        assert!(!c.update(s(1.85,false,true)));
+        assert!(!c.update(s(2.05,false,true)));
     }
     #[test] fn closes_even_when_moving_outside() {
         let mut c = HoverController::new(Config::default());
         assert!(c.update(s(1.0,true,true)));
         for i in 0..30 {
             let ts = 1.1 + i as f64 * 0.05;
-            let expected = (ts - 1.0) < 0.8;
+            let expected = (ts - 1.0) < 1.0;
             assert_eq!(c.update(s(ts,false,true)), expected);
         }
     }
@@ -84,8 +84,8 @@ mod tests {
         c.update(s(1.0,true,true));
         c.update(s(1.5,false,true));
         assert!(c.update(s(1.7,true,true))); // re-enter
-        assert!(c.update(s(2.2,false,true))); // grace from 1.7
-        assert!(!c.update(s(2.6,false,true)));
+        assert!(c.update(s(2.4,false,true))); // grace from 1.7
+        assert!(!c.update(s(2.8,false,true)));
     }
     #[test] fn never_open_before_evidence() {
         let mut c = HoverController::new(Config::default());
@@ -97,7 +97,7 @@ mod tests {
         for i in 0..20 {
             let ts = 1.1 + i as f64*0.1;
             let r = c.update(s(ts,true,false));
-            assert_eq!(r, (ts-1.0) < 0.8, "ts={ts}");
+            assert_eq!(r, (ts - 1.0) < 1.0, "ts={ts}");
         }
         assert!(!c.update(s(50.0,true,false)));
     }
@@ -106,7 +106,7 @@ mod tests {
         assert!(c.update(s(1.0,true,false)));
         assert!(c.update(s(1.5,true,false)));
         assert!(c.update(s(2.2,false,false)));
-        assert!(!c.update(s(2.4,false,false)));
+        assert!(!c.update(s(2.6,false,false)));
     }
     #[test] fn motion_inside_only_when_no_trusted_source() {
         let mut c = HoverController::new(Config::default());

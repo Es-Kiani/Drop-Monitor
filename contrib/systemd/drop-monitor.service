@@ -1,0 +1,19 @@
+[Unit]
+Description=Drop-Monitor edge system monitor panel
+Documentation=https://github.com/drop-monitor/drop-monitor
+After=graphical-session.target
+Wants=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/drop-monitor
+ExecStart=%h/.local/share/drop-monitor/scripts/run.sh
+Restart=on-failure
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+# Optional local overrides:
+EnvironmentFile=-%h/.config/drop-monitor/drop-monitor.env
+
+[Install]
+WantedBy=graphical-session.target

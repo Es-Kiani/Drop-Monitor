@@ -36,6 +36,7 @@ dev = [
 
 [project.scripts]
 drop-monitor = "sysmon_panel.app:main"
+drop-monitor-settings = "sysmon_panel.ui.settings:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

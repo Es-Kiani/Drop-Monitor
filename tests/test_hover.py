@@ -33,7 +33,7 @@ def sample(
 
 
 def make_controller() -> HoverController:
-    return HoverController(Config(hide_grace_s=0.8, reveal_cooldown_s=0.3))
+    return HoverController(Config(hide_grace_s=1.0, reveal_cooldown_s=0.3))
 
 
 # ----- rule 1: stays open while the pointer is over the panel ------------
@@ -63,8 +63,8 @@ def test_closes_grace_period_after_leave() -> None:
     # Pointer leaves at t=1.0; still open during the grace window.
     assert ctrl.update(sample(1.4, inside=False)) is True
     assert ctrl.update(sample(1.7, inside=False)) is True
-    # 0.8 s after the last inside evidence -> closed.
-    assert ctrl.update(sample(1.85, inside=False)) is False
+    # 1.0 s after the last inside evidence -> closed.
+    assert ctrl.update(sample(2.05, inside=False)) is False
     assert ctrl.update(sample(5.0, inside=False)) is False
 
 
@@ -74,7 +74,7 @@ def test_closes_even_when_pointer_keeps_moving_outside() -> None:
     assert ctrl.update(sample(1.0, inside=True)) is True
     for i in range(30):
         ts = 1.1 + i * 0.05
-        expected_open = (ts - 1.0) < 0.8
+        expected_open = (ts - 1.0) < 1.0
         assert ctrl.update(sample(ts, inside=False)) is expected_open
 
 
@@ -84,8 +84,8 @@ def test_reentering_within_grace_cancels_the_hide() -> None:
     ctrl.update(sample(1.5, inside=False))
     assert ctrl.update(sample(1.7, inside=True)) is True
     # The anchor moved to 1.7, so a later leave gets a fresh grace window.
-    assert ctrl.update(sample(2.2, inside=False)) is True
-    assert ctrl.update(sample(2.6, inside=False)) is False
+    assert ctrl.update(sample(2.4, inside=False)) is True
+    assert ctrl.update(sample(2.8, inside=False)) is False
 
 
 def test_never_open_before_any_inside_evidence() -> None:
@@ -106,7 +106,7 @@ def test_untrusted_inside_does_not_pin_open_when_x11_available() -> None:
         ts = 1.1 + i * 0.1
         result = ctrl.update(sample(ts, inside=True, trusted=False, source="gdk"))
         # Open only inside the grace window measured from the last *trusted* inside.
-        expected = (ts - 1.0) < 0.8
+        expected = (ts - 1.0) < 1.0
         assert result is expected, f"ts={ts} expected={expected} got={result}"
     # And it stays closed afterwards, no matter how long the freeze lasts.
     assert ctrl.update(sample(50.0, inside=True, trusted=False, source="gdk")) is False
@@ -119,7 +119,7 @@ def test_untrusted_inside_keeps_open_without_any_trusted_source() -> None:
     assert ctrl.update(sample(1.5, inside=True, trusted=False, source="gdk")) is True
     # Leaving still closes after the grace period (measured from 1.5).
     assert ctrl.update(sample(2.2, inside=False, trusted=False, source="gdk")) is True
-    assert ctrl.update(sample(2.4, inside=False, trusted=False, source="gdk")) is False
+    assert ctrl.update(sample(2.6, inside=False, trusted=False, source="gdk")) is False
 
 
 def test_trusted_source_seen_flag() -> None:
