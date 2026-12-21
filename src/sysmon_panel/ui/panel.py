@@ -377,12 +377,25 @@ class SysmonPanel(Gtk.Window):
         rel = self._pointer_in_window()
 
         rel_inside = None
-        rel_xy = (None, None)
         if rel is not None:
             rel_inside, _rx, _ry = rel
-            rel_xy = (_rx, _ry)
 
-        # Window-relative coords are freshest for THIS window (handles X11 stale global).
+        # Fresh GTK enter/leave/motion hint (most reliable for this window).
+        gtk_inside = None
+        if self._gtk_inside is not None and (now - self._gtk_inside_ts) <= 2.0:
+            gtk_inside = self._gtk_inside
+
+        if gtk_inside is not None:
+            return PointerSample(
+                x=pos.x if pos.known else None,
+                y=pos.y if pos.known else None,
+                source=(pos.source if pos.known else "window") + "+gtk",
+                inside=gtk_inside,
+                trusted=pos.trusted if pos.known else False,
+                timestamp=now,
+            )
+
+        # Window-relative coords fallback.
         if rel_inside is not None:
             return PointerSample(
                 x=pos.x if pos.known else None,
@@ -399,10 +412,6 @@ class SysmonPanel(Gtk.Window):
                 x=pos.x, y=pos.y, source=pos.source,
                 inside=inside, trusted=pos.trusted, timestamp=now,
             )
-
-        # No global coords: window-relative fallback.
-        if rel_inside is not None:
-            return PointerSample(None, None, "window", rel_inside, False, now)
 
         return PointerSample(None, None, "none", False, False, now)
 
@@ -485,19 +494,23 @@ class SysmonPanel(Gtk.Window):
         self._start_anim(self.hidden_x, self.cfg.hide_duration_s)
 
     def _on_pointer_event(self, _widget: Gtk.Widget, event: Gdk.Event) -> bool:
-        """Enter/leave events trigger immediate poll; leave also schedules close check."""
-        self._poll_pointer()
-        # On leave, schedule a hard close-check after grace period.
+        """Enter/leave events update local hover hint and schedule close check."""
+        now = time.monotonic()
         try:
             et = getattr(event, "type", None)
-            if et == Gdk.EventType.LEAVE_NOTIFY:
+            if et == Gdk.EventType.ENTER_NOTIFY:
+                self._gtk_inside = True
+                self._gtk_inside_ts = now
+            elif et == Gdk.EventType.LEAVE_NOTIFY:
                 detail = getattr(event, "detail", None)
-                # ignore inferior/virtual leaves
                 if detail not in (getattr(Gdk.NotifyType, "INFERIOR", None),):
+                    self._gtk_inside = False
+                    self._gtk_inside_ts = now
                     delay_ms = int(max(200, self.cfg.hide_grace_s * 1000) + 120)
                     GLib.timeout_add(delay_ms, self._force_close_check)
         except Exception:
             pass
+        self._poll_pointer()
         return False
 
     def _force_close_check(self) -> bool:
@@ -522,7 +535,12 @@ class SysmonPanel(Gtk.Window):
         try:
             ww, wh = self.get_size()
             if 0 <= event.x < ww and 0 <= event.y < wh:
+                self._gtk_inside = True
+                self._gtk_inside_ts = now
                 self.hover.note_motion_inside(now)
+            else:
+                self._gtk_inside = False
+                self._gtk_inside_ts = now
         except Exception:
             pass
         self._poll_pointer()
