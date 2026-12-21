@@ -374,21 +374,23 @@ class SysmonPanel(Gtk.Window):
     # ----- pointer sampling -------------------------------------------
 
     def _edge_hotzone_contains(self, px: int, py: int) -> bool:
-        """True only when pointer is at the very right edge hot zone."""
+        """True only when pointer touches the very right screen edge."""
         geom = self.geom
         if geom is None:
             return False
-        x0 = geom.x + geom.width - max(2, int(self.cfg.peek_px))
+        # Reveal only when cursor is glued to right edge (small strip).
+        edge_px = 4
+        x0 = geom.x + geom.width - edge_px
         x1 = geom.x + geom.width
-        # vertical band around panel
+        # vertical band around panel only
         try:
             _wx, wy = self.get_position()
             _ww, wh = self.get_size()
-            y0 = max(geom.y, wy - 8)
-            y1 = min(geom.y + geom.height, wy + wh + 8)
+            y0 = max(geom.y, wy)
+            y1 = min(geom.y + geom.height, wy + wh)
         except Exception:
             y0, y1 = geom.y, geom.y + geom.height
-        return (x0 <= px < x1) and (y0 <= py < y1)
+        return (x0 <= px <= x1) and (y0 <= py <= y1)
 
     def _read_pointer_sample(self) -> PointerSample:
         """Build one pointer sample for the hover controller."""
