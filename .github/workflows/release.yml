@@ -17,43 +17,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Linux (popular distro families)
-          - name: linux-debian-ubuntu-x86_64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            archive: tar.gz
-          - name: linux-rhel-fedora-x86_64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            archive: tar.gz
-          - name: linux-arch-x86_64
-            os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            archive: tar.gz
-          - name: linux-opensuse-x86_64
-            os: ubuntu-latest
+          # Linux (glibc x86_64 build; works across Debian/Ubuntu/RHEL/Fedora/Arch/openSUSE)
+          - name: linux-x86_64
+            os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             archive: tar.gz
           - name: linux-aarch64
             os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             archive: tar.gz
-          # Windows (Intel/AMD same ABI): 64-bit + 32-bit
+          # Windows (Intel/AMD): 64-bit + 32-bit
           - name: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
             archive: zip
-          - name: windows-i686
+          - name: windows-x86
             os: windows-latest
             target: i686-pc-windows-msvc
             archive: zip
-          # macOS
-          - name: macos-x86_64-intel
+          # macOS: Intel + Apple Silicon
+          - name: macos-intel-x86_64
             os: macos-13
             target: x86_64-apple-darwin
             archive: tar.gz
-          - name: macos-aarch64-apple-silicon
-            os: macos-14
+          - name: macos-apple-silicon-aarch64
+            os: macos-latest
             target: aarch64-apple-darwin
             archive: tar.gz
 
