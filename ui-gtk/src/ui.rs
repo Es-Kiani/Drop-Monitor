@@ -163,10 +163,11 @@ impl UiState {
         }
         cr.new_sub_path();
         cr.move_to(x+r,y);
-        cr.line_to(x+ww-26.0,y);
-        cr.curve_to(x+ww-10.0,y, x+ww-1.0,y-1.0, x+ww,y-6.0);
-        cr.line_to(x+ww,y+hh+6.0);
-        cr.curve_to(x+ww-1.0,y+hh+1.0, x+ww-10.0,y+hh, x+ww-26.0,y+hh);
+        cr.line_to(x+ww-38.0,y);
+        // right edge flush to monitor; stretched droplet lip.
+        cr.curve_to(x+ww-10.0,y, x+ww,y-1.0, x+ww,y-10.0);
+        cr.line_to(x+ww,y+hh+10.0);
+        cr.curve_to(x+ww,y+hh+1.0, x+ww-10.0,y+hh, x+ww-38.0,y+hh);
         cr.line_to(x+r,y+hh);
         cr.arc(x+r,y+hh-r,r,90f64.to_radians(),180f64.to_radians());
         cr.line_to(x,y+r);

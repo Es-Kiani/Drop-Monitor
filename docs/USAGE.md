@@ -48,8 +48,8 @@ The behavior is fixed by design; it is not configurable:
 2. **Hover to open.** Hovering either the handle or the panel opens it.
 3. **Stays open while hovered.** As long as the mouse is over the panel, it
    stays open indefinitely — no timeout, no motion required.
-4. **Closes 0.8 s after leaving.** Once the mouse leaves the panel, it closes
-   after a grace period of **0.8 s** (`hide_grace_s`), whether or not the mouse
+4. **Closes 1.0 s after leaving.** Once the mouse leaves the panel, it closes
+   after a grace period of **1.0 s** (`hide_grace_s`), whether or not the mouse
    keeps moving.
 
 Open/close decisions come from **polling** every **80 ms**
@@ -88,7 +88,7 @@ All tuning is done through environment variables. Full reference:
 | `SYSMON_POINTER_POLL_MS` | `80` | Hover polling interval. |
 | `SYSMON_PEEK_PX` | `14` | Visible width of the collapsed handle. |
 | `SYSMON_EDGE_MARGIN_PX` | `0` | Gap between panel and screen edge. |
-| `SYSMON_HIDE_GRACE_S` | `0.8` | Delay after the mouse leaves before closing. |
+| `SYSMON_HIDE_GRACE_S` | `1.0` | Delay after the mouse leaves before closing. |
 | `SYSMON_REVEAL_COOLDOWN_S` | `0.3` | Minimum time between a hide and the next reveal. |
 
 Example — run with debug logging and faster sampling:

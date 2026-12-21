@@ -56,7 +56,7 @@ full dashboard window you have to open. Drop-Monitor takes a third route: a
 - **Reveals on hover** — slide over the handle and the panel comes out.
 - **Stays while you look** — as long as the pointer is on the panel, it stays
   open. No timers, no twitching.
-- **Leaves when you do** — 0.8 s after the pointer leaves, it slides back.
+- **Leaves when you do** — 1.0 s after the pointer leaves, it slides back.
 
 It is deliberately small: one window, five gauges, no configuration file, no
 daemon, no tray icon.
@@ -85,7 +85,7 @@ daemon, no tray icon.
 | Collapsed (default) | A thin vertical handle on the right edge |
 | Hovering the handle/panel | Panel slides out to the left |
 | Pointer on the panel | Stays open indefinitely |
-| Pointer left the panel | Slides back after **0.8 s** |
+| Pointer left the panel | Slides back after **1.0 s** |
 
 Details:
 
@@ -261,7 +261,7 @@ make dev
 
 1. Move the mouse to the **right screen edge** (the handle area) → panel opens.
 2. Keep the mouse on the panel → it stays open, however long you sit there.
-3. Move the mouse out of the panel → it hides after **0.8 seconds**.
+3. Move the mouse out of the panel → it hides after **1.0 second**.
 
 ## ⚙️ Configuration
 
@@ -278,7 +278,7 @@ so a typo can never stop the panel from starting.
 | `SYSMON_POINTER_POLL_MS` | `80` | Hover polling interval. |
 | `SYSMON_PEEK_PX` | `14` | Visible width of the collapsed handle. |
 | `SYSMON_EDGE_MARGIN_PX` | `0` | Gap between the panel and the screen edge. |
-| `SYSMON_HIDE_GRACE_S` | `0.8` | Delay after the pointer leaves before closing. |
+| `SYSMON_HIDE_GRACE_S` | `1.0` | Delay after the pointer leaves before closing. |
 | `SYSMON_REVEAL_COOLDOWN_S` | `0.3` | Minimum time between a hide and the next reveal. |
 
 Example:
@@ -325,7 +325,7 @@ tail -n 120 /tmp/drop-monitor-debug.log
 ```
 
 A healthy log shows `src=x11 trusted=True` on each poll and a `hide now`
-line roughly 0.8 s after you move the mouse away.
+line roughly 1.0 s after you move the mouse away.
 
 Full guide: [`docs/TROUBLESHOOTING.md`](./docs/TROUBLESHOOTING.md).
 

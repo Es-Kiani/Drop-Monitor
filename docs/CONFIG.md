@@ -28,13 +28,15 @@ is no config file yet.
 | `SYSMON_POINTER_POLL_MS` | `80` | int (ms) | Hover polling interval; X11 `XQueryPointer` coordinates are the trusted source for open/close decisions. |
 | `SYSMON_PEEK_PX` | `14` | int (px) | Visible width of the collapsed handle on the right edge. |
 | `SYSMON_EDGE_MARGIN_PX` | `0` | int (px) | Gap between the panel and the screen edge. |
-| `SYSMON_HIDE_GRACE_S` | `0.8` | float (s) | Delay after the mouse leaves the panel before it closes. |
+| `SYSMON_MONITOR` | `primary` | string | Target monitor: `primary`, `cursor`, or `index:N` (0-based). |
+| `SYSMON_HIDE_GRACE_S` | `1.0` | float (s) | Delay after the mouse leaves the panel before it closes. |
+| `SYSMON_REVEAL_DURATION_S` | `0.55` | float (s) | Reveal slide duration. |
+| `SYSMON_HIDE_DURATION_S` | `0.50` | float (s) | Hide slide duration. |
 | `SYSMON_REVEAL_COOLDOWN_S` | `0.3` | float (s) | Minimum time between a hide and the next reveal. |
 
-Related internal defaults (not settable via environment today): animation
-durations (`reveal_duration_s` `0.40`, `hide_duration_s` `0.34`), frame
-interval (`frame_interval_ms` `16`), intro hint timing, and gauge smoothing
-(`gauge_ease`, `gauge_snap`).
+Optional local config file: copy `.env.example` to `.env` (project) or
+`~/.config/drop-monitor/drop-monitor.env` (user service/settings). Real
+environment variables override file values.
 
 ## Worked examples
 
