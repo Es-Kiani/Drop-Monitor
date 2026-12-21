@@ -52,15 +52,44 @@ impl HoverController {
 mod tests {
     use super::*;
     fn s(ts:f64, inside:bool, trusted:bool)->PointerSample{ PointerSample{x:Some(0),y:Some(0),inside,trusted,timestamp:ts} }
+
     #[test] fn stays_open_while_inside(){
         let mut c = HoverController::new(Config::default());
         for i in 0..100 { assert!(c.update(s(i as f64*0.1, true, true))); }
+    }
+    #[test] fn intro_hold_forces_open() {
+        let mut c = HoverController::new(Config::default());
+        c.hold_until(5.0);
+        assert!(c.update(s(1.0,false,false)));
+        c.release_hold();
+        assert!(!c.update(s(5.1,false,false)));
     }
     #[test] fn closes_after_grace(){
         let mut c = HoverController::new(Config::default());
         assert!(c.update(s(1.0,true,true)));
         assert!(c.update(s(1.7,false,true)));
         assert!(!c.update(s(1.85,false,true)));
+    }
+    #[test] fn closes_even_when_moving_outside() {
+        let mut c = HoverController::new(Config::default());
+        assert!(c.update(s(1.0,true,true)));
+        for i in 0..30 {
+            let ts = 1.1 + i as f64 * 0.05;
+            let expected = (ts - 1.0) < 0.8;
+            assert_eq!(c.update(s(ts,false,true)), expected);
+        }
+    }
+    #[test] fn reenter_within_grace_cancels_hide() {
+        let mut c = HoverController::new(Config::default());
+        c.update(s(1.0,true,true));
+        c.update(s(1.5,false,true));
+        assert!(c.update(s(1.7,true,true))); // re-enter
+        assert!(c.update(s(2.2,false,true))); // grace from 1.7
+        assert!(!c.update(s(2.6,false,true)));
+    }
+    #[test] fn never_open_before_evidence() {
+        let mut c = HoverController::new(Config::default());
+        assert!(!c.update(s(10.0,false,true)));
     }
     #[test] fn stale_untrusted_cannot_pin(){
         let mut c = HoverController::new(Config::default());
@@ -78,5 +107,32 @@ mod tests {
         assert!(c.update(s(1.5,true,false)));
         assert!(c.update(s(2.2,false,false)));
         assert!(!c.update(s(2.4,false,false)));
+    }
+    #[test] fn motion_inside_only_when_no_trusted_source() {
+        let mut c = HoverController::new(Config::default());
+        c.update(s(1.0,true,true));
+        c.update(s(5.0,false,true));
+        c.note_motion_inside(5.1);
+        assert!(!c.update(s(5.2,false,true))); // trusted seen -> motion ignored
+
+        let mut bare = HoverController::new(Config::default());
+        bare.update(s(1.0,true,false));
+        bare.note_motion_inside(1.4);
+        assert!(bare.update(s(1.6,false,false)));
+    }
+    #[test] fn reveal_cooldown() {
+        let mut c = HoverController::new(Config::default());
+        c.note_hide(10.0);
+        assert!(!c.reveal_allowed(10.1));
+        assert!(c.reveal_allowed(10.4));
+    }
+    #[test] fn reset_forgets_history() {
+        let mut c = HoverController::new(Config::default());
+        c.update(s(1.0,true,true));
+        c.note_hide(2.0);
+        c.reset(3.0);
+        assert!(!c.inside());
+        assert!(!c.trusted_source_seen());
+        assert!(!c.update(s(3.1,false,true)));
     }
 }

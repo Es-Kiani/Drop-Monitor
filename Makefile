@@ -13,8 +13,17 @@ help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-run: ## Start the panel from source
+run: ## Start the panel from source (legacy Python)
 	$(PYTHON) -m sysmon_panel
+
+core-test: ## Run Rust core tests
+	cargo test -p drop-core
+
+core-dump: ## Print a JSON sensor snapshot from Rust core
+	cargo run -p drop-core --bin drop-dump
+
+ui-gtk: ## Build/run GTK4 Rust UI (needs libgtk-4-dev)
+	cargo run -p drop-monitor-gtk
 
 dev: ## Start the panel with debug logging + log tail
 	./scripts/dev.sh
