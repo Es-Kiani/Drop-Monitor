@@ -51,6 +51,9 @@ class SysmonPanel(Gtk.Window):
         # Pointer acquisition and hover policy are injected, not inline.
         self.pointer = PointerQuery()
         self.hover = HoverController(config)
+        # Fresh GTK-local hover hint (enter/leave/motion)
+        self._gtk_inside = None
+        self._gtk_inside_ts = 0.0
 
         # Geometry / animation state (see _finish_position for how it is set).
         self.geom: Gdk.Rectangle | None = None
@@ -370,6 +373,23 @@ class SysmonPanel(Gtk.Window):
 
     # ----- pointer sampling -------------------------------------------
 
+    def _edge_hotzone_contains(self, px: int, py: int) -> bool:
+        """True only when pointer is at the very right edge hot zone."""
+        geom = self.geom
+        if geom is None:
+            return False
+        x0 = geom.x + geom.width - max(2, int(self.cfg.peek_px))
+        x1 = geom.x + geom.width
+        # vertical band around panel
+        try:
+            _wx, wy = self.get_position()
+            _ww, wh = self.get_size()
+            y0 = max(geom.y, wy - 8)
+            y1 = min(geom.y + geom.height, wy + wh + 8)
+        except Exception:
+            y0, y1 = geom.y, geom.y + geom.height
+        return (x0 <= px < x1) and (y0 <= py < y1)
+
     def _read_pointer_sample(self) -> PointerSample:
         """Build one pointer sample for the hover controller."""
         now = time.monotonic()
@@ -385,6 +405,36 @@ class SysmonPanel(Gtk.Window):
         if self._gtk_inside is not None and (now - self._gtk_inside_ts) <= 2.0:
             gtk_inside = self._gtk_inside
 
+        # When collapsed: reveal only from right-edge hot zone.
+        # When open: keep open while pointer is inside panel.
+        is_open = (self.target_x == self.shown_x)
+        if not is_open:
+            edge_hit = False
+            if pos.known:
+                edge_hit = self._edge_hotzone_contains(pos.x, pos.y)
+            # Fallback: collapsed window exposes only peek strip at right edge.
+            # Pointer inside that visible strip counts as edge hit.
+            if not edge_hit and rel_inside is True:
+                # confirm strip is actually at right edge
+                try:
+                    wx, wy = self.get_position()
+                    ww, wh = self.get_size()
+                    if self.geom is not None:
+                        edge_hit = (wx + ww) >= (self.geom.x + self.geom.width - 2)
+                    else:
+                        edge_hit = True
+                except Exception:
+                    edge_hit = True
+            return PointerSample(
+                x=pos.x if pos.known else None,
+                y=pos.y if pos.known else None,
+                source=(pos.source if pos.known else "window") + "+edge",
+                inside=edge_hit,
+                trusted=pos.trusted if pos.known else False,
+                timestamp=now,
+            )
+
+        # Open state: inside panel keeps it open; outside starts grace timer.
         if gtk_inside is not None:
             return PointerSample(
                 x=pos.x if pos.known else None,
@@ -395,7 +445,6 @@ class SysmonPanel(Gtk.Window):
                 timestamp=now,
             )
 
-        # Window-relative coords fallback.
         if rel_inside is not None:
             return PointerSample(
                 x=pos.x if pos.known else None,
