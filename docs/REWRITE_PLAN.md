@@ -21,13 +21,14 @@ Why this combo:
 - No Flutter/Electron: lower RAM/size; better for always-on tray/edge widget.
 - Go/Gio: light binaries but higher cost to re-implement exact Cairo look/edge behavior.
 
-## Migration steps
-1. ✅ Checkpoint tag `checkpoint-pre-rewrite` (current stable).
-2. ✅ `core/` Rust crate: units + hover + config (tests pass).
-3. Move sensor sampling to `core/` (sysinfo/nvml/sysfs) with same output schema.
-4. Build `ui-gtk/` (gtk4-rs) reusing Cairo draw code 1:1; wire to core.
-5. Parity check (visual + hover + units) on X11/Wayland.
-6. Package (cargo-dist / .deb / .rpm / AppImage).
+## Status
+1. ✅ Checkpoint tag `checkpoint-pre-rewrite` (`573bf40`).
+2. ✅ `core/` Rust crate: units + hover + config + sensor sampler + JSON probe (`drop-dump`).
+   - Tests: `cargo test -p drop-core` => 12 passed.
+   - Real probe verified: RAM ceiling power-of-two (`19.2/32.0  GB`, scale 32GiB), units once at line end.
+3. ✅ `ui-gtk/` scaffold wired to core (Cairo draw, bottom->up net fill, colored arrows, handle hide when open).
+4. ⏳ Pending on machine with GTK4 dev + GUI: build/run `ui-gtk`, port icon drawing 1:1, edge-dock/layer-shell positioning, X11/Wayland hover parity.
+5. ⏳ Package (cargo-dist / .deb / .rpm / AppImage).
 
 ## Rollback
 - Code: `git checkout checkpoint-pre-rewrite`
