@@ -1,0 +1,11 @@
+[package]
+name = "drop-monitor-gtk"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Drop-Monitor GTK4/Cairo UI (Linux primary)"
+
+[dependencies]
+drop-core = { path = "../core" }
+gtk4 = { version = "0.9" }
+libc = "0.2"

@@ -4,9 +4,11 @@ __pycache__/
 dist/
 build/
 .eggs/
-.venv/
-venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-*.log
+.venv/
+venv/
+/target
+core/target
+ui-gtk/target
