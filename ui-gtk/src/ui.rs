@@ -16,7 +16,7 @@ pub fn run() {
 }
 
 fn build_ui(app: &Application) {
-    let cfg = Config::default();
+    let cfg = Config::from_env();
     let sampler = Rc::new(RefCell::new(SystemSampler::new()));
     let hover = Rc::new(RefCell::new(HoverController::new(cfg.clone())));
     let t0 = Instant::now();
@@ -149,6 +149,18 @@ impl UiState {
     fn draw(&self, cr:&gtk4::cairo::Context, w:f64, h:f64) {
         // background
         let x=20.0; let y=10.0; let ww=w-x; let hh=h-20.0; let r=18.0;
+        // handle strip (visible only when collapsed)
+        if !self.open {
+            cr.set_source_rgba(0.34,0.83,0.78,0.25);
+            let hx=8.0; let hy=h/2.0-42.0; let hw=3.0; let hhh=84.0; let rr=1.5;
+            cr.new_sub_path();
+            cr.arc(hx+rr, hy+rr, rr, std::f64::consts::PI, 270f64.to_radians());
+            cr.arc(hx+hw-rr, hy+rr, rr, 270f64.to_radians(), 0.0);
+            cr.arc(hx+hw-rr, hy+hhh-rr, rr, 0.0, 90f64.to_radians());
+            cr.arc(hx+rr, hy+hhh-rr, rr, 90f64.to_radians(), 180f64.to_radians());
+            cr.close_path();
+            let _ = cr.fill();
+        }
         cr.new_sub_path();
         cr.move_to(x+r,y);
         cr.line_to(x+ww-26.0,y);
