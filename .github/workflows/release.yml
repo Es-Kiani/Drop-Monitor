@@ -62,20 +62,16 @@ jobs:
           NAME="drop-monitor-${{ matrix.name }}"
           OUT="dist/$NAME"
           mkdir -p "$OUT"
-          cp README.md LICENSE "$OUT/"
-          cp .env.example "$OUT/"
+          cp README.md LICENSE "$OUT/" .env.example "$OUT/"
+          BIN="target/${{ matrix.target }}/release"
           if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            cp "target/${{ matrix.target }}/release/drop-dump.exe" "$OUT/"
-            # library names
-            cp "target/${{ matrix.target }}/release/drop_core.dll" "$OUT/" 2>/dev/null || true
-            cp "target/${{ matrix.target }}/release/drop_core.lib" "$OUT/" 2>/dev/null || true
-            (cd dist && powershell -Command "Compress-Archive -Path '$NAME/*' -DestinationPath '$NAME.zip'")
+            cp "$BIN/drop-dump.exe" "$OUT/"
+            cp "$BIN"/drop_core.* "$OUT/" 2>/dev/null || true
+            (cd dist && 7z a -tzip "$NAME.zip" "$NAME" >/dev/null)
             echo "ASSET=dist/$NAME.zip" >> "$GITHUB_ENV"
           else
-            cp "target/${{ matrix.target }}/release/drop-dump" "$OUT/"
-            cp "target/${{ matrix.target }}/release/libdrop_core.so" "$OUT/" 2>/dev/null || true
-            cp "target/${{ matrix.target }}/release/libdrop_core.dylib" "$OUT/" 2>/dev/null || true
-            cp "target/${{ matrix.target }}/release/libdrop_core.a" "$OUT/" 2>/dev/null || true
+            cp "$BIN/drop-dump" "$OUT/"
+            cp "$BIN"/libdrop_core.* "$OUT/" 2>/dev/null || true
             (cd dist && tar -czf "$NAME.tar.gz" "$NAME")
             echo "ASSET=dist/$NAME.tar.gz" >> "$GITHUB_ENV"
           fi
