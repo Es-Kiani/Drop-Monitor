@@ -185,7 +185,7 @@ sudo apk add python3 py3-gobject py3-psutil gtk+3.0 libx11 git
 **2. Clone and run**
 
 ```bash
-git clone https://github.com/Es-Kiani/Drop-Monitor.git
+git clone https://github.com/drop-monitor/drop-monitor.git
 cd Drop-Monitor
 PYTHONPATH=src python3 -m sysmon_panel
 ```

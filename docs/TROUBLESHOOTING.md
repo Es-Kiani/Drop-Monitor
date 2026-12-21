@@ -308,7 +308,7 @@ you trust — `safe.directory` bypasses an ownership check on purpose.
 ## Reporting bugs
 
 Checklist — attach everything before opening an issue at
-<https://github.com/Es-Kiani/Drop-Monitor/issues>:
+<https://github.com/drop-monitor/drop-monitor/issues>:
 
 - [ ] You are on a current checkout of the repo (`git log -1 --oneline`)
 - [ ] Distro + version, desktop environment, session type (X11/Wayland)

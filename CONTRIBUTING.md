@@ -17,7 +17,7 @@ the handful of conventions that keep the code base small and predictable.
 ## Getting set up
 
 ```bash
-git clone https://github.com/Es-Kiani/Drop-Monitor.git
+git clone https://github.com/drop-monitor/drop-monitor.git
 cd Drop-Monitor
 ./scripts/install.sh --deps-only     # distro packages
 python3 -m venv .venv && source .venv/bin/activate

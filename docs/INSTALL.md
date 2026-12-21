@@ -6,7 +6,7 @@ public release**. Nothing is installed on your system unless you explicitly run
 an install command (see [No system install by default](#no-system-install-by-default)).
 
 - License: MIT
-- Repository: <https://github.com/Es-Kiani/Drop-Monitor>
+- Repository: <https://github.com/drop-monitor/drop-monitor>
 
 ## System requirements
 
@@ -67,7 +67,7 @@ Without it, the GPU gauge reports `N/A` (AMD GPUs use a sysfs fallback).
 ### 1. From source (no installation at all)
 
 ```bash
-git clone https://github.com/Es-Kiani/Drop-Monitor.git
+git clone https://github.com/drop-monitor/drop-monitor.git
 cd Drop-Monitor
 PYTHONPATH=src python3 -m sysmon_panel
 ```
@@ -81,7 +81,7 @@ or simply:
 ### 2. `scripts/install.sh` (cross-distro installer)
 
 ```bash
-git clone https://github.com/Es-Kiani/Drop-Monitor.git
+git clone https://github.com/drop-monitor/drop-monitor.git
 cd Drop-Monitor
 ./scripts/install.sh
 ```

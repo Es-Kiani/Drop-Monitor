@@ -21,7 +21,7 @@ set -euo pipefail
 
 APP_ID="drop-monitor"
 APP_NAME="Drop-Monitor"
-REPO_URL="https://github.com/Es-Kiani/Drop-Monitor.git"
+REPO_URL="https://github.com/drop-monitor/drop-monitor.git"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"

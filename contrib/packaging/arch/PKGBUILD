@@ -1,10 +1,10 @@
-# Maintainer: Drop-Monitor contributors <https://github.com/Es-Kiani/Drop-Monitor>
+# Maintainer: Drop-Monitor contributors <https://github.com/drop-monitor/drop-monitor>
 pkgname=drop-monitor
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Minimal edge-docked system resource popup panel (CPU/RAM/GPU/net/disk)"
 arch=('any')
-url="https://github.com/Es-Kiani/Drop-Monitor"
+url="https://github.com/drop-monitor/drop-monitor"
 license=('MIT')
 depends=('python' 'python-gobject' 'python-psutil' 'gtk3' 'libx11')
 optdepends=(

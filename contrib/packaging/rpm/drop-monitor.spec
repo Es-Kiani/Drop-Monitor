@@ -4,7 +4,7 @@ Release:        1%{?dist}
 Summary:        Minimal edge-docked system resource popup panel
 
 License:        MIT
-URL:            https://github.com/Es-Kiani/Drop-Monitor
+URL:            https://github.com/drop-monitor/drop-monitor
 Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      noarch

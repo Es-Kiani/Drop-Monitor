@@ -21,7 +21,7 @@ sudo apt install python3 python3-gi python3-psutil python3-gi-cairo gir1.2-gtk-3
 **۲. دریافت مخزن و اجرا:**
 
 ```bash
-git clone https://github.com/Es-Kiani/Drop-Monitor.git
+git clone https://github.com/drop-monitor/drop-monitor.git
 cd Drop-Monitor
 PYTHONPATH=src python3 -m sysmon_panel
 ```

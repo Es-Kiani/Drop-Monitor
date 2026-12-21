@@ -98,5 +98,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `drop-monitor` console script.
 - MIT license.
 
-[Unreleased]: https://github.com/Es-Kiani/Drop-Monitor/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Es-Kiani/Drop-Monitor/releases/tag/v0.1.0
+[Unreleased]: https://github.com/drop-monitor/drop-monitor/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/drop-monitor/drop-monitor/releases/tag/v0.1.0

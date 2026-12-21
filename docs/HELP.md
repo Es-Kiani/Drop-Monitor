@@ -21,7 +21,7 @@ Other distros: see [INSTALL](./INSTALL.md).
 **2. Clone and run:**
 
 ```bash
-git clone https://github.com/Es-Kiani/Drop-Monitor.git
+git clone https://github.com/drop-monitor/drop-monitor.git
 cd Drop-Monitor
 PYTHONPATH=src python3 -m sysmon_panel
 ```
