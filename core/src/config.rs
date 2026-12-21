@@ -41,35 +41,38 @@ impl Default for Config {
     }
 }
 
-fn env_u64(key: &str, d: u64) -> u64 { env::var(key).ok().and_then(|v| v.trim().parse().ok()).unwrap_or(d) }
-fn env_i32(key: &str, d: i32) -> i32 { env::var(key).ok().and_then(|v| v.trim().parse().ok()).unwrap_or(d) }
-fn env_f64(key: &str, d: f64) -> f64 { env::var(key).ok().and_then(|v| v.trim().parse().ok()).unwrap_or(d) }
-fn env_bool(key: &str, d: bool) -> bool {
-    match env::var(key) {
-        Ok(v) => matches!(v.trim().to_lowercase().as_str(), "1"|"true"|"yes"|"on"),
-        Err(_) => d,
+fn parse_u64(v: Option<String>, d: u64) -> u64 { v.and_then(|x| x.trim().parse().ok()).unwrap_or(d) }
+fn parse_i32(v: Option<String>, d: i32) -> i32 { v.and_then(|x| x.trim().parse().ok()).unwrap_or(d) }
+fn parse_f64(v: Option<String>, d: f64) -> f64 { v.and_then(|x| x.trim().parse().ok()).unwrap_or(d) }
+fn parse_bool(v: Option<String>, d: bool) -> bool {
+    match v {
+        Some(x) => matches!(x.trim().to_lowercase().as_str(), "1"|"true"|"yes"|"on"),
+        None => d,
     }
 }
 
 impl Config {
-    pub fn from_env() -> Self {
+    pub fn from_env() -> Self { Self::from_lookup(|k| env::var(k).ok()) }
+
+    pub fn from_lookup<F>(get: F) -> Self
+    where F: Fn(&str) -> Option<String> {
         let d = Self::default();
         Self {
-            stats_interval_ms: env_u64("SYSMON_STATS_INTERVAL_MS", d.stats_interval_ms),
+            stats_interval_ms: parse_u64(get("SYSMON_STATS_INTERVAL_MS"), d.stats_interval_ms),
             frame_interval_ms: d.frame_interval_ms,
-            pointer_poll_ms: env_u64("SYSMON_POINTER_POLL_MS", d.pointer_poll_ms),
-            peek_px: env_i32("SYSMON_PEEK_PX", d.peek_px),
-            edge_margin_px: env_i32("SYSMON_EDGE_MARGIN_PX", d.edge_margin_px),
+            pointer_poll_ms: parse_u64(get("SYSMON_POINTER_POLL_MS"), d.pointer_poll_ms),
+            peek_px: parse_i32(get("SYSMON_PEEK_PX"), d.peek_px),
+            edge_margin_px: parse_i32(get("SYSMON_EDGE_MARGIN_PX"), d.edge_margin_px),
             reveal_duration_s: d.reveal_duration_s,
             hide_duration_s: d.hide_duration_s,
-            hide_grace_s: env_f64("SYSMON_HIDE_GRACE_S", d.hide_grace_s),
-            reveal_cooldown_s: env_f64("SYSMON_REVEAL_COOLDOWN_S", d.reveal_cooldown_s),
+            hide_grace_s: parse_f64(get("SYSMON_HIDE_GRACE_S"), d.hide_grace_s),
+            reveal_cooldown_s: parse_f64(get("SYSMON_REVEAL_COOLDOWN_S"), d.reveal_cooldown_s),
             reveal_abort_s: d.reveal_abort_s,
             intro_delay_ms: d.intro_delay_ms,
             intro_visible_ms: d.intro_visible_ms,
             gauge_ease: d.gauge_ease,
             gauge_snap: d.gauge_snap,
-            debug: env_bool("SYSMON_DEBUG", d.debug),
+            debug: parse_bool(get("SYSMON_DEBUG"), d.debug),
         }
     }
 }
@@ -82,5 +85,18 @@ mod tests {
         assert_eq!(c.hide_grace_s, 0.8);
         assert_eq!(c.peek_px, 14);
         assert_eq!(c.stats_interval_ms, 850);
+    }
+    #[test] fn env_lookup_overrides_and_fallback() {
+        let c = Config::from_lookup(|k| match k {
+            "SYSMON_HIDE_GRACE_S" => Some("1.2".into()),
+            "SYSMON_PEEK_PX" => Some("20".into()),
+            "SYSMON_DEBUG" => Some("true".into()),
+            "SYSMON_STATS_INTERVAL_MS" => Some("bad".into()),
+            _ => None,
+        });
+        assert_eq!(c.hide_grace_s, 1.2);
+        assert_eq!(c.peek_px, 20);
+        assert!(c.debug);
+        assert_eq!(c.stats_interval_ms, 850); // bad -> fallback
     }
 }
