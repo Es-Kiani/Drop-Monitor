@@ -187,21 +187,21 @@ class SysmonPanel(Gtk.Window):
         width = self.get_allocated_width()
         height = self.get_allocated_height()
         x = self.cfg.peek_px + 2
-        y = 28  # room for tall droplet lip (must stay inside window allocation)
+        y = 34  # room for tall droplet lip (must stay inside window allocation)
         ww = width - x  # flush to right window/screen edge (no gap)
-        hh = height - 56
+        hh = height - 68
         radius = 18
 
         # Left corners rounded. Right edge flush to monitor edge.
-        # Top/bottom right corners: big stretched droplet-like outward lip.
+        # Top/bottom right corners: large stretched droplet-like outward lip.
         cr.new_sub_path()
         cr.move_to(x + radius, y)
-        cr.line_to(x + ww - 64, y)
+        cr.line_to(x + ww - 74, y)
         # top-right droplet lip (larger / longer / taller)
-        cr.curve_to(x + ww - 14, y, x + ww, y - 6, x + ww, y - 24)
-        cr.line_to(x + ww, y + hh + 24)
+        cr.curve_to(x + ww - 16, y, x + ww, y - 10, x + ww, y - 30)
+        cr.line_to(x + ww, y + hh + 30)
         # bottom-right droplet lip
-        cr.curve_to(x + ww, y + hh + 6, x + ww - 14, y + hh, x + ww - 64, y + hh)
+        cr.curve_to(x + ww, y + hh + 10, x + ww - 16, y + hh, x + ww - 74, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)
