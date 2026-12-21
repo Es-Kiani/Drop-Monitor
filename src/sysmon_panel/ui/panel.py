@@ -36,7 +36,7 @@ from .pointer import PointerQuery
 
 # Window defaults used before the first real size query succeeds.
 _FALLBACK_WIDTH = 150
-_FALLBACK_HEIGHT = 820
+_FALLBACK_HEIGHT = 960
 
 
 class SysmonPanel(Gtk.Window):
@@ -132,17 +132,17 @@ class SysmonPanel(Gtk.Window):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         root.set_halign(Gtk.Align.CENTER)
         root.set_valign(Gtk.Align.FILL)
-        root.set_margin_top(54)     # keep clock inside tall top droplet lip
-        root.set_margin_bottom(52)  # keep bottom text inside tall bottom lip
+        root.set_margin_top(78)     # keep clock inside background (below droplet lip)
+        root.set_margin_bottom(74)  # keep last row clear of bottom lip
         root.set_margin_start(6)
         root.set_margin_end(6)
-        root.set_size_request(-1, 740)
+        root.set_size_request(-1, 840)
         wrap.pack_start(root, True, True, 0)
 
         self.clock = Gtk.Label(label="--:--:--")
         self.clock.set_halign(Gtk.Align.CENTER)
-        self.clock.set_margin_top(4)
-        self.clock.set_margin_bottom(10)
+        self.clock.set_margin_top(8)
+        self.clock.set_margin_bottom(12)
         self.clock.get_style_context().add_class("clock")
         root.pack_start(self.clock, False, False, 0)
 
@@ -188,9 +188,9 @@ class SysmonPanel(Gtk.Window):
         width = self.get_allocated_width()
         height = self.get_allocated_height()
         x = self.cfg.peek_px + 2
-        y = 40  # top inset; leaves room so droplet lip stays inside window
+        y = 48  # top inset; leaves room so droplet lip stays inside window
         ww = width - x  # flush to right window/screen edge (no gap)
-        hh = height - 80
+        hh = height - 96
         radius = 18
 
         # Left corners rounded. Right edge flush to monitor edge.
@@ -199,10 +199,10 @@ class SysmonPanel(Gtk.Window):
         cr.move_to(x + radius, y)
         cr.line_to(x + ww - 92, y)
         # top-right droplet lip (larger / longer / taller)
-        cr.curve_to(x + ww - 18, y, x + ww, y - 12, x + ww, y - 38)
-        cr.line_to(x + ww, y + hh + 38)
+        cr.curve_to(x + ww - 18, y, x + ww, y - 14, x + ww, y - 42)
+        cr.line_to(x + ww, y + hh + 42)
         # bottom-right droplet lip
-        cr.curve_to(x + ww, y + hh + 12, x + ww - 18, y + hh, x + ww - 92, y + hh)
+        cr.curve_to(x + ww, y + hh + 14, x + ww - 18, y + hh, x + ww - 92, y + hh)
         cr.line_to(x + radius, y + hh)
         cr.arc(x + radius, y + hh - radius, radius, math.pi / 2, math.pi)
         cr.line_to(x, y + radius)
